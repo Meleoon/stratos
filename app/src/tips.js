@@ -8,14 +8,14 @@ const SS = 'Mark Rippetoe, Starting Strength, 3e éd. (2011)';
 const PLANCHE = {
   cues: ['Bras verrouillés, coudes tournés vers l’extérieur ou l’avant.', 'Omoplates écartées (dos légèrement arrondi) et abaissées.', 'Épaules devant les mains : plus elles avancent, plus c’est dur.'],
   errors: ['Coudes fléchis pour « tricher » le maintien.', 'Hanches trop basses ou trop hautes par rapport aux épaules.', 'Poignets froids : échauffe-les avant chaque séance.'],
-  approach: ['Planche penchée, pompes pseudo-planche, maintiens en appui sur parallettes.', 'Régression : revenir au niveau groupé ou réduire la durée.'],
+  approach: ['Planche lean, pompes pseudo-planche, maintiens en appui sur parallettes.', 'Régression : revenir au niveau tuck ou réduire la durée.'],
   check: ['Filme-toi de profil : épaules, hanches et pieds alignés à l’horizontale au niveau visé.', 'Tenir le temps cible sans plier les bras sur toutes les séries.'],
   sources: [OG]
 };
 const FL = {
   cues: ['Bras tendus, omoplates abaissées et serrées vers l’arrière.', 'Pousse la barre vers les hanches, comme un tirage bras tendus.', 'Bassin en rétroversion, fessiers serrés.'],
   errors: ['Bras fléchis.', 'Hanches qui tombent sous la ligne des épaules.', 'Dos creusé au niveau jambes tendues.'],
-  approach: ['Tractions en front lever groupé, tirage bras tendus à la poulie, négatives en front lever.', 'Régression : niveau groupé ou maintiens plus courts.'],
+  approach: ['Tuck front lever raises, tirage bras tendus à la poulie, négatives en front lever.', 'Régression : niveau tuck ou maintiens plus courts.'],
   check: ['De profil, ligne épaule-hanche horizontale.', 'Temps cible tenu sans plier les bras.'],
   sources: [OG]
 };
@@ -38,7 +38,7 @@ export const TIPS = {
   'muscle-up': {
     cues: ['Tire haut et vers la barre : vise la poitrine basse à la barre, pas le menton.', 'Passe les poignets au-dessus de la barre rapidement (prise un peu plus haute, « fausse prise » possible).', 'Enchaîne tirage, passage et poussée en un seul mouvement.'],
     errors: ['Un bras qui passe avant l’autre (le « poulet »).', 'Trop de balancier, qui cache un manque de tirage.', 'Coudes qui s’ouvrent au passage.'],
-    approach: ['Tractions poitrine à la barre, dips sur barre droite, muscle-up négatifs, travail du passage avec élastique.'],
+    approach: ['Chest-to-bar pull-ups, straight bar dips, negative muscle-ups, travail du passage avec élastique.'],
     check: ['Passage symétrique, bras verrouillés au-dessus de la barre.'],
     sources: [OG]
   },

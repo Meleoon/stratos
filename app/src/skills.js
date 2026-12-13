@@ -17,7 +17,7 @@ export const CHAINS = [
     { exId: 'one-leg-front-lever', crit: { sec: 10, sets: 3 } },
     { exId: 'straddle-front-lever', crit: { sec: 15, sets: 1 } },
     { exId: 'full-front-lever', crit: null }] },
-  { id: 'handstand', name: 'Équilibre', levels: [
+  { id: 'handstand', name: 'Handstand', levels: [
     { exId: 'wall-handstand', crit: { sec: 60, sets: 1 } },
     { exId: 'handstand', crit: null }] },
   { id: 'muscle-up', name: 'Muscle-up', levels: [

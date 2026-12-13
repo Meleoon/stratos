@@ -39,9 +39,10 @@ const work = s => s.type !== 'w';
 
 // set : cible du programme {cat, reps, repsMax, kg, pct, rpe} (ou {} hors programme).
 // hist : séances passées de cet exercice, la plus récente d'abord : [{at, sets:[{kg, reps, rpe, type}]}].
-// opts : {step, rules, now, bias, max} — bias : correction apprise (kg), plafonnée à un palier ; max : ton 1RM saisi (kg, charge ajoutée pour les lestés).
+// opts : {step, rules, now, bias, max, tm} — bias : correction apprise (kg), plafonnée à un palier ; max : ton 1RM saisi (kg, charge ajoutée pour les lestés) ;
+// tm : kg retirés du max pour les % (training max, marge voulue par le programme).
 // Retour : {kg, reps, why} ; kg null = pas de proposition de charge.
-export function suggest(set, hist, { step = 2.5, rules = DEFAULT_RULES, now = Date.now(), bias = 0, bw = false, max = 0 } = {}) {
+export function suggest(set, hist, { step = 2.5, rules = DEFAULT_RULES, now = Date.now(), bias = 0, bw = false, max = 0, tm = 0 } = {}) {
   const cat = rules.cats[set.cat] || null;
   const tgt = set.rpe ?? cat?.rpe ?? 8;
   const lo = set.reps ?? cat?.lo ?? null, hi = set.repsMax ?? set.reps ?? cat?.hi ?? null;
@@ -51,7 +52,9 @@ export function suggest(set, hist, { step = 2.5, rules = DEFAULT_RULES, now = Da
   const est = Math.max(0, ...past.slice(0, 3).flatMap(h => h.sets.map(s => e1rm(s.kg, s.reps))));
   const best = Math.max(est, max > 0 ? max : 0), bestTxt = max > 0 && max >= est ? 'ton max' : 'ton max estimé';
   const anchor = set.kg != null ? { kg: set.kg, why: `${fmt(set.kg)} kg prévus au programme` }
-    : set.pct != null && best ? { kg: roundTo((best * set.pct) / 100, step), why: `${set.pct} % de ${bestTxt} (${fmt(Math.round(best))} kg)` }
+    : set.pct != null && best ? (tm > 0 && best - tm > 0
+      ? { kg: roundTo(((best - tm) * set.pct) / 100, step), why: `${set.pct} % de ton training max (${fmt(Math.round(best))} − ${fmt(tm)} = ${fmt(Math.round(best - tm))} kg)` }
+      : { kg: roundTo((best * set.pct) / 100, step), why: `${set.pct} % de ${bestTxt} (${fmt(Math.round(best))} kg)` })
     : null;
   const out = (kg, why, reps = hi) => {
     if (kg != null && bias) { const b = Math.max(-step, Math.min(step, bias)); if (Math.abs(b) >= step / 2) { kg = roundTo(kg + b, step); why += ' · ajusté selon tes corrections'; } }

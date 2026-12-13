@@ -72,6 +72,8 @@ test('max saisi : base des %, monte tout seul après une meilleure séance', asy
   const { maxOf, raiseMaxes } = await import('./overload.js');
   const r = suggest({ pct: 75, reps: 6 }, [], { ...o, max: 40 }); // lesté +40 kg
   assert.equal(r.kg, 30); assert.match(r.why, /75 % de ton max \(40 kg\)/);
+  const t = suggest({ pct: 75, reps: 6 }, [], { ...o, max: 40, tm: 5 }); // training max : 40 − 5 = 35
+  assert.equal(t.kg, 27.5); assert.match(t.why, /training max/);
   assert.equal(suggest({ pct: 75, reps: 6 }, [h(3, [45, 3, 8])], { ...o, max: 40 }).kg, 37.5); // séance récente meilleure (49,5 kg estimé)
   assert.equal(maxOf({ squat: { kg: 'x' } }, 'squat'), 0); assert.equal(maxOf(null, 'squat'), 0);
   const m = raiseMaxes({ squat: { kg: 100, at: 1 } }, [{ exId: 'squat', sets: [{ kg: 100, reps: 3 }, { type: 'w', kg: 120, reps: 5 }] }, { exId: 'dips', sets: [{ kg: 30, reps: 5 }] }], 9);

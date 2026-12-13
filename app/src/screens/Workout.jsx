@@ -45,7 +45,7 @@ export function newExercise(exId, ws, settings, rx, fromProgram, ctx) {
     sets.forEach((s, i) => {
       const x = tg[i]?.rx ?? (fromProgram ? null : {}); // hors programme : progression depuis la dernière séance
       if (s.type === 'w' || !x) return;
-      const r = suggest(x, hist, { step, rules: ctx.rules, bias, bw: def.type === 'pdc', max: maxOf(ctx.maxes, exId) });
+      const r = suggest(x, hist, { step, rules: ctx.rules, bias, bw: def.type === 'pdc', max: maxOf(ctx.maxes, exId), tm: (fromProgram && ctx.tm?.[def.type]) || 0 });
       s.t0 = s.t; s.t = { ...s.t, kg: r.kg ?? s.t.kg, reps: r.reps ?? s.t.reps };
       if (sug == null && r.kg != null) sug = r.kg;
       if (!whys.includes(r.why)) whys.push(r.why);
@@ -73,7 +73,7 @@ export async function makeWorkout(routine, settings) {
   return {
     id: uid(), name: routine?.name || 'Séance libre', routineId: routine?.id || null, prog: routine?.prog || null,
     start: Date.now(), pausedMs: 0, pausedAt: null, note: '', restEnd: null,
-    exercises: (routine?.exercises || []).map(rx => newExercise(rx.exId, ws, settings, rx, routine.fromProgram, ctx))
+    exercises: (routine?.exercises || []).map(rx => newExercise(rx.exId, ws, settings, rx, routine.fromProgram, { ...ctx, tm: routine.tm }))
   };
 }
 

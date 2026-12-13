@@ -52,6 +52,8 @@ test('programme : fichiers piégés refusés', () => {
     wrap({ name: 'x', link: 'javascript:alert(1)', blocks: [{ weeks: [{ sessions: [] }] }] }),
     wrap({ name: 'x', link: 'http://exemple.fr', blocks: [{ weeks: [{ sessions: [] }] }] }),
     wrap({ name: 'x', brief: 'abc', blocks: [{ weeks: [{ sessions: [] }] }] }),
+    wrap({ name: 'x', tm: { kg: 500 }, blocks: [{ weeks: [{ sessions: [] }] }] }),
+    wrap({ name: 'x', tm: 5, blocks: [{ weeks: [{ sessions: [] }] }] }),
     wrap({ name: 'x', brief: { beat: [{ label: 'a', steps: [1e9] }] }, blocks: [{ weeks: [{ sessions: [] }] }] })
   ];
   for (const d of bad) assert.throws(() => validateProgram(d, LIBRARY), Error, JSON.stringify(d)?.slice(0, 80));
@@ -68,6 +70,7 @@ test('programme : fichiers piégés refusés', () => {
   // lien https et essentiel : champs inconnus ignorés, unité inconnue → kg, paliers vides écartés
   const q = validateProgram(wrap({ name: 'x', link: 'https://docs.google.com/document/d/abc/edit', brief: { why: 'w', evil: 1, how: ['a', 3], beat: [{ label: 'Tractions', exId: 'pullup', unit: 'zz', steps: [30, 50] }, { label: 'vide', steps: [] }] }, blocks: [{ weeks: [{ sessions: [sess('A', { exId: 'squat', sets: [{ reps: 5 }] })] }] }] }), LIBRARY).program;
   assert.equal(q.link, 'https://docs.google.com/document/d/abc/edit');
+  assert.deepEqual(validateProgram(wrap({ name: 'x', tm: { pdc: 5, evil: 1 }, blocks: [{ weeks: [{ sessions: [] }] }] }), LIBRARY).program.tm, { kg: 0, pdc: 5 });
   assert.deepEqual(q.brief, { why: 'w', goal: '', how: ['a'], beat: [{ label: 'Tractions', exId: 'pullup', unit: 'kg', steps: [30, 50] }] });
   assert.equal(validateProgram(wrap({ name: 'x', blocks: [{ weeks: [{ sessions: [] }] }] }), LIBRARY).program.link, null);
 });

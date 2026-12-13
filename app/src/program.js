@@ -107,7 +107,10 @@ export function validateProgram(d, knownList) {
     const beat = list(b.beat, 12).map(t => isObj(t) && str(t.label, 80) ? { label: str(t.label, 80), exId: str(t.exId, 60) || null, unit: UNITS.includes(t.unit) ? t.unit : 'kg', steps: list(t.steps, 5).map(v => num(v, 0, 1000)).filter(v => v != null) } : null).filter(t => t?.steps.length);
     brief = { why: str(b.why, 400, true), goal: str(b.goal, 400, true), how: list(b.how, 8).map(t => str(t, 300)).filter(Boolean), beat };
   }
-  return { program: { id: uid(), name, note: str(p.note, 2000, true), source: str(p.source, 120), link, brief, guide, phases, blocks, skipped: [] }, warnings };
+  // Training max : kg retirés du max pour calculer les %, par type d'exercice (kg = charge, pdc = lest).
+  let tm = null;
+  if (p.tm != null) { if (!isObj(p.tm)) fail(BAD); tm = { kg: num(p.tm.kg, 0, 50) ?? 0, pdc: num(p.tm.pdc, 0, 50) ?? 0 }; }
+  return { program: { id: uid(), name, note: str(p.note, 2000, true), source: str(p.source, 120), link, brief, tm, guide, phases, blocks, skipped: [] }, warnings };
 }
 
 export function parseProgram(text, known) {
@@ -155,7 +158,7 @@ const pctNote = sets => { const p = [...new Set(sets.map(s => s.pct).filter(v =>
 
 // Séance du programme → modèle de séance (même forme qu'une routine), cibles du programme en priorité.
 export const toRoutine = (p, session) => ({
-  id: null, name: session.name, fromProgram: true, prog: { programId: p.id, sessionId: session.id },
+  id: null, name: session.name, fromProgram: true, prog: { programId: p.id, sessionId: session.id }, tm: p.tm || null,
   exercises: session.exercises.filter(x => x.exId).map(x => ({
     // shortcut: les % du max restent en note tant que le moteur (étape 3) ne connaît pas les max.
     key: uid(), exId: x.exId, rest: x.rest, ss: x.ss, note: [x.note, pctNote(x.sets)].filter(Boolean).join(' '),

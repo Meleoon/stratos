@@ -103,6 +103,8 @@ Choix pris par défaut, révisables. Date : 13/12/2026.
 - Conseils : textes originaux et généraux, sources citées (livres de référence) ; les conseils tirés de tes vidéos s'ajoutent par le fichier de critères.
 - Épingles : jusqu'à 10, sur ce téléphone.
 
-## Pas encore fait
-- Les critères tirés de tes vidéos : il faut extraire les sous-titres des chaînes avec un outil local (yt-dlp). Rien n'est téléchargé à part le texte, et rien n'est mis dans le dépôt.
-
+## Critères tirés des vidéos
+- Sous-titres seulement (aucune vidéo téléchargée) de 21 tutoriels de nathan_swa, sm_sw, brieucledantec7422 et lucasjlm__ ; EricFlag et Leevan_ns écartés (vlogs et défis, pas de progressions chiffrées).
+- Fichier : `E:\Perso\Stratos-prive\criteres-videos.json` (textes reformulés, liens vers les vidéos), sous-titres bruts dans `E:\Perso\Stratos-prive\videos\`. À importer dans Progrès › Figures.
+- Critères retenus : planche penchée 20 s, groupée 15 s, groupée avancée 8 s, straddle 8 s ; front lever groupé 10 s, avancé 10 s, une jambe 7 s ; équilibre au mur 30 s ; 15 tractions ; négatives de muscle-up 3 × 3.
+- Sans chiffre dans les vidéos, donc provisoires : straddle → full front lever, tractions poitrine à la barre, muscle-up lesté, L-sit → V-sit.

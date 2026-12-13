@@ -378,3 +378,9 @@ details > summary h3 { display: inline; }
 @media (prefers-reduced-motion: reduce) { .flame svg { animation: none !important; } }
 .chart .bar { fill: var(--accent2); } .chart .bar.on { fill: var(--accent); }
 .big-num { font-size: 1.8rem; } button.link { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; font: inherit; }
+.fig-row { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.fig { background: var(--surface2); border-radius: 12px; }
+.fig-limb { stroke: var(--text); stroke-width: 4; stroke-linecap: round; }
+.fig-head { fill: var(--text); } .fig-plate { fill: var(--accent); }
+.fig-prop { stroke: var(--muted); stroke-width: 1.5; stroke-linecap: round; } .fig-prop.thick { stroke-width: 3; }
+.tips ul { margin: 4px 0 8px; padding-left: 18px; }

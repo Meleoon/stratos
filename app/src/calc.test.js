@@ -126,3 +126,21 @@ test('volume et répétitions par semaine ou par mois, filtres', async () => {
   assert.equal(m.length, 2); // novembre (−15 j : 28 nov.) et décembre
   assert.equal(m.reduce((a, b) => a + b.v, 0), 800);
 });
+
+test('bibliothèque : épinglés puis plus utilisés', async () => {
+  const { topUsed } = await import('./calc.js');
+  const w = ids => ({ exercises: ids.map(exId => ({ exId })) });
+  const ws = [w(['squat', 'squat', 'dips']), w(['dips']), w(['dips', 'pullup']), w(['pullup'])];
+  assert.deepEqual(topUsed(ws, [], 10), ['dips', 'pullup', 'squat']);
+  assert.deepEqual(topUsed(ws, ['squat'], 2), ['squat', 'dips']);
+});
+
+test('schémas et conseils : exercices existants', async () => {
+  const { LIBRARY } = await import('./exercises.js');
+  const { TIPS } = await import('./tips.js');
+  const ids = new Set(LIBRARY.map(e => e.id));
+  for (const id of Object.keys(TIPS)) assert.ok(ids.has(id), id);
+  const src = (await import('node:fs')).readFileSync(new URL('./figures.jsx', import.meta.url), 'utf8');
+  const map = src.slice(src.indexOf('FIGURE_OF'), src.indexOf('const SEG'));
+  for (const [, id, fig] of map.matchAll(/'?([a-z0-9-]+)'?: '([a-z-]+)'/g)) { assert.ok(ids.has(id), id); assert.ok(src.includes(`'${fig}': {`) || src.includes(`  ${fig}: {`), fig); }
+});

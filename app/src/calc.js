@@ -231,3 +231,11 @@ export function volumeBuckets(workouts, { since = 0, metric = 'volume', month = 
   for (let k = since ? key(since) : first; k <= key(now) && Number.isFinite(k); k = month ? new Date(new Date(k).getFullYear(), new Date(k).getMonth() + 1, 1).getTime() : nextWeek(k)) out.push({ t: k, v: sum.get(k) || 0 });
   return out;
 }
+
+// Bibliothèque : épinglés d'abord (dans l'ordre d'épinglage), puis les plus utilisés (nombre de séances), n au plus.
+export function topUsed(workouts, pins = [], n = 10) {
+  const count = new Map();
+  for (const w of workouts) for (const id of new Set(w.exercises.map(e => e.exId))) count.set(id, (count.get(id) || 0) + 1);
+  const used = [...count].sort((a, b) => b[1] - a[1]).map(([id]) => id).filter(id => !pins.includes(id));
+  return [...pins, ...used].slice(0, n);
+}

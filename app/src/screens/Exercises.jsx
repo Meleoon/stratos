@@ -1,7 +1,9 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { MUSCLES, EQUIPMENT, TYPES, search, LIBRARY } from '../exercises.js';
-import { db, useExercises, useLive, finishedWorkouts, save, remove, uid } from '../db.js';
-import { exerciseSeries, recordsOf, safeUrl, fmtKg, fmtSec } from '../calc.js';
+import { db, useExercises, useLive, finishedWorkouts, save, remove, uid, useSettings, kvGet, kvSet } from '../db.js';
+import { exerciseSeries, recordsOf, safeUrl, fmtKg, fmtSec, topUsed } from '../calc.js';
+import { Figure, FIGURE_OF } from '../figures.jsx';
+import { TIPS } from '../tips.js';
 import { LineChart, Chips, PERIODS, sinceOf } from '../chart.jsx';
 import { Sheet, Icon, toast, dateFr } from '../ui.jsx';
 import { MuscleMap } from '../muscles.jsx';
@@ -30,6 +32,19 @@ export function ExerciseList({ pick, onCancel }) {
   const [sel, setSel] = useState([]);
   const [open, setOpen] = useState(null), [edit, setEdit] = useState(null);
   const list = search(all, q, mu, eq);
+  const ws = useLive(finishedWorkouts, [], []), settings = useSettings();
+  const byId = Object.fromEntries(all.map(e => [e.id, e]));
+  const top = q || mu || eq ? [] : topUsed(ws, (settings.pins || []).filter(id => byId[id]), 10).map(id => byId[id]).filter(Boolean);
+  const row = e => {
+    const on = sel.includes(e.id);
+    return (
+      <button class={'ex-row' + (on ? ' on' : '')} onClick={() => pick ? setSel(on ? sel.filter(x => x !== e.id) : [...sel, e.id]) : setOpen(e)}>
+        <span class="ex-badge">{(MUSCLES[e.muscle]?.label || '?').slice(0, 2)}</span>
+        <span class="ex-txt"><b>{e.name}{settings.pins?.includes(e.id) ? ' 📌' : ''}</b><small>{MUSCLES[e.muscle]?.label} · {EQUIPMENT[e.equipment]}{e.custom ? ' · perso' : ''}{FIGURE_OF[e.id] || TIPS[e.id] ? ' · schéma et conseils' : ''}</small></span>
+        {pick && <span class="tick">{on ? <Icon n="check" /> : ''}</span>}
+      </button>
+    );
+  };
 
   return (
     <div class="ex-list">
@@ -44,17 +59,9 @@ export function ExerciseList({ pick, onCancel }) {
         </div>
       </div>
       {!pick && <button class="btn ghost wide" onClick={() => setEdit({})}><Icon n="plus" /> Créer un exercice</button>}
+      {top.length > 0 && <><div class="count">Les plus utilisés{settings.pins?.length ? ' et épinglés' : ''}</div>{top.map(row)}</>}
       <div class="count">{list.length} exercice{list.length > 1 ? 's' : ''}</div>
-      {list.map(e => {
-        const on = sel.includes(e.id);
-        return (
-          <button class={'ex-row' + (on ? ' on' : '')} onClick={() => pick ? setSel(on ? sel.filter(x => x !== e.id) : [...sel, e.id]) : setOpen(e)}>
-            <span class="ex-badge">{(MUSCLES[e.muscle]?.label || '?').slice(0, 2)}</span>
-            <span class="ex-txt"><b>{e.name}</b><small>{MUSCLES[e.muscle]?.label} · {EQUIPMENT[e.equipment]}{e.custom ? ' · perso' : ''}</small></span>
-            {pick && <span class="tick">{on ? <Icon n="check" /> : ''}</span>}
-          </button>
-        );
-      })}
+      {list.map(row)}
       {pick && (
         <div class="pick-bar">
           <button class="btn ghost" onClick={onCancel}>Annuler</button>
@@ -76,8 +83,13 @@ const METRICS = {
 };
 
 export function ExerciseDetail({ ex: ex0, onClose, onEdit }) {
-  const ws = useLive(finishedWorkouts, [], []);
+  const ws = useLive(finishedWorkouts, [], []), settings = useSettings();
   const ex = useExercises().find(e => e.id === ex0.id) || ex0; // version à jour (lien vidéo modifié)
+  const pins = settings.pins || [], pinned = pins.includes(ex.id);
+  const togglePin = () => kvSet('settings', { ...settings, pins: pinned ? pins.filter(x => x !== ex.id) : [...pins, ex.id].slice(-10) });
+  const [kn, setKn] = useState(null);
+  useEffect(() => { kvGet('knowledge').then(k => setKn(k?.items.filter(x => x.exId === ex.id) || [])); }, [ex.id]);
+  const tip = TIPS[ex.id];
   const setVideo = async () => {
     const v = prompt('Lien vers ta vidéo (YouTube, Drive, iCloud…). Laisse vide pour supprimer.', ex.video || '');
     if (v === null) return;
@@ -98,8 +110,19 @@ export function ExerciseDetail({ ex: ex0, onClose, onEdit }) {
     <Sheet title={ex.name} onClose={onClose} full>
       <p class="muted">{MUSCLES[ex.muscle]?.label}{ex.secondary?.length ? ' · aussi : ' + ex.secondary.map(m => MUSCLES[m]?.label).join(', ') : ''}</p>
       <p class="muted">{EQUIPMENT[ex.equipment]} · {TYPES[ex.type]}</p>
-      <MuscleMap muscle={ex.muscle} secondary={ex.secondary || []} />
+      <div class="fig-row">{FIGURE_OF[ex.id] && <Figure id={ex.id} />}<MuscleMap muscle={ex.muscle} secondary={ex.secondary || []} /></div>
       {ex.desc && <p>{ex.desc}</p>}
+      <button class="btn ghost small" onClick={togglePin}>{pinned ? 'Désépingler' : 'Épingler en tête de liste'}</button>
+      {tip && <details class="card tips" open>
+        <summary><b>Conseils de technique</b></summary>
+        {[['Placement', tip.cues], ['Erreurs fréquentes', tip.errors], ['Exercices d’approche et régressions', tip.approach], ['C’est bien fait si…', tip.check]].map(([t, l]) => <><b class="small">{t}</b><ul class="small">{l.map(x => <li>{x}</li>)}</ul></>)}
+        <p class="small muted">Repères généraux, pas des certitudes. Sources : {tip.sources.join(' ; ')}.</p>
+      </details>}
+      {kn?.map(k => <details class="card tips">
+        <summary><b>D’après tes vidéos</b></summary>
+        {[['Standards', k.standards], ['Erreurs fréquentes', k.errors], ['Conseils', k.tips]].map(([t, l]) => l.length > 0 && <><b class="small">{t}</b><ul class="small">{l.map(x => <li>{x}</li>)}</ul></>)}
+        {k.sources.length > 0 && <p class="small muted">Sources : {k.sources.map(s => s.title).join(' ; ')}</p>}
+      </details>)}
       <div class="video-row">
         {ex.video && safeUrl(ex.video) && <a class="btn small" href={safeUrl(ex.video)} target="_blank" rel="noopener noreferrer"><Icon n="play" size={18} /> Ma vidéo</a>}
         <button class="btn ghost small" onClick={setVideo}>{ex.video ? 'Modifier le lien vidéo' : 'Ajouter mon lien vidéo'}</button>

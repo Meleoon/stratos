@@ -405,3 +405,8 @@ body { -webkit-font-smoothing: antialiased; }
 .ex-row:active, .pg-sess:active, .goal:active { background: var(--surface2); }
 details > *:not(summary) { animation: enter .18s ease-out; }
 
+/* iPhone, appli sur l'écran d'accueil (barre d'état translucide) : sur une page courte, la fenêtre est plus courte
+   de la hauteur de la barre d'état et la barre d'onglets « flotte » au-dessus d'un vide. La page couvre cette hauteur,
+   et le fond de la barre se prolonge jusqu'en bas au cas où. */
+html { min-height: calc(100% + env(safe-area-inset-top, 0px)); }
+.tabs::after { content: ''; position: absolute; top: 100%; left: 0; right: 0; height: 120px; background: inherit; border-top: 0; }

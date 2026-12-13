@@ -67,3 +67,15 @@ test('nouveau format de reps : charge recalculée depuis le max estimé', () => 
   const r = suggest({ reps: 8, rpe: 7.5 }, [h(3, [100, 5, 7], [100, 5, 7])], o); // max estimé 116,7 kg
   assert.equal(r.kg, 87.5); assert.match(r.why, /Nouveau format/); // 116,7 / (1 + 10,5/30)
 });
+
+test('max saisi : base des %, monte tout seul après une meilleure séance', async () => {
+  const { maxOf, raiseMaxes } = await import('./overload.js');
+  const r = suggest({ pct: 75, reps: 6 }, [], { ...o, max: 40 }); // lesté +40 kg
+  assert.equal(r.kg, 30); assert.match(r.why, /75 % de ton max \(40 kg\)/);
+  assert.equal(suggest({ pct: 75, reps: 6 }, [h(3, [45, 3, 8])], { ...o, max: 40 }).kg, 37.5); // séance récente meilleure (49,5 kg estimé)
+  assert.equal(maxOf({ squat: { kg: 'x' } }, 'squat'), 0); assert.equal(maxOf(null, 'squat'), 0);
+  const m = raiseMaxes({ squat: { kg: 100, at: 1 } }, [{ exId: 'squat', sets: [{ kg: 100, reps: 3 }, { type: 'w', kg: 120, reps: 5 }] }, { exId: 'dips', sets: [{ kg: 30, reps: 5 }] }], 9);
+  assert.deepEqual(m, { squat: { kg: 110, at: 9, auto: true } });
+  assert.equal(raiseMaxes({ squat: { kg: 120 } }, [{ exId: 'squat', sets: [{ kg: 100, reps: 3 }] }]), null);
+});
+

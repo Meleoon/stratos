@@ -39,18 +39,19 @@ const work = s => s.type !== 'w';
 
 // set : cible du programme {cat, reps, repsMax, kg, pct, rpe} (ou {} hors programme).
 // hist : séances passées de cet exercice, la plus récente d'abord : [{at, sets:[{kg, reps, rpe, type}]}].
-// opts : {step, rules, now, bias} — bias : correction apprise (kg), plafonnée à un palier.
+// opts : {step, rules, now, bias, max} — bias : correction apprise (kg), plafonnée à un palier ; max : ton 1RM saisi (kg, charge ajoutée pour les lestés).
 // Retour : {kg, reps, why} ; kg null = pas de proposition de charge.
-export function suggest(set, hist, { step = 2.5, rules = DEFAULT_RULES, now = Date.now(), bias = 0, bw = false } = {}) {
+export function suggest(set, hist, { step = 2.5, rules = DEFAULT_RULES, now = Date.now(), bias = 0, bw = false, max = 0 } = {}) {
   const cat = rules.cats[set.cat] || null;
   const tgt = set.rpe ?? cat?.rpe ?? 8;
   const lo = set.reps ?? cat?.lo ?? null, hi = set.repsMax ?? set.reps ?? cat?.hi ?? null;
   const mode = set.repsMax != null && set.repsMax > set.reps ? 'double' : cat?.mode || 'rpe';
   const past = hist.map(h => ({ at: h.at, sets: h.sets.filter(work) })).filter(h => h.sets.length);
   const last = past[0];
-  const best = Math.max(0, ...past.slice(0, 3).flatMap(h => h.sets.map(s => e1rm(s.kg, s.reps))));
+  const est = Math.max(0, ...past.slice(0, 3).flatMap(h => h.sets.map(s => e1rm(s.kg, s.reps))));
+  const best = Math.max(est, max > 0 ? max : 0), bestTxt = max > 0 && max >= est ? 'ton max' : 'ton max estimé';
   const anchor = set.kg != null ? { kg: set.kg, why: `${fmt(set.kg)} kg prévus au programme` }
-    : set.pct != null && best ? { kg: roundTo((best * set.pct) / 100, step), why: `${set.pct} % de ton max estimé (${fmt(Math.round(best))} kg)` }
+    : set.pct != null && best ? { kg: roundTo((best * set.pct) / 100, step), why: `${set.pct} % de ${bestTxt} (${fmt(Math.round(best))} kg)` }
     : null;
   const out = (kg, why, reps = hi) => {
     if (kg != null && bias) { const b = Math.max(-step, Math.min(step, bias)); if (Math.abs(b) >= step / 2) { kg = roundTo(kg + b, step); why += ' · ajusté selon tes corrections'; } }
@@ -76,7 +77,7 @@ export function suggest(set, hist, { step = 2.5, rules = DEFAULT_RULES, now = Da
   if (days > rules.pauseDays) return down(10, `Reprise après ${Math.round(days / 7)} semaines : −10 %`);
   // Nouveau format (reps très différentes de la dernière fois) : charge recalculée depuis le max estimé, reps en réserve comprises.
   if (!anchor && lo != null && best && (minReps < lo - 2 || minReps > hi + 2) && lk > 0)
-    return out(roundTo(best / (1 + (hi + 10 - tgt) / 30), step), `Nouveau format (${hi} reps) : charge tirée de ton max estimé (${fmt(Math.round(best))} kg), RPE ${fmt(tgt)}`);
+    return out(roundTo(best / (1 + (hi + 10 - tgt) / 30), step), `Nouveau format (${hi} reps) : charge tirée de ${bestTxt} (${fmt(Math.round(best))} kg), RPE ${fmt(tgt)}`);
   if (past.length >= 3 && past.slice(0, 3).every(missed)) return down(10, '3 séances difficiles de suite : décharge conseillée (−10 %)');
   if (past.length >= 2 && missed(past[0]) && missed(past[1])) return down(5, 'Répétitions manquées deux séances de suite : −5 %');
   if (missed(last)) return hold(`Répétitions manquées la dernière fois (${minReps} < ${lo}) : même charge`);
@@ -107,3 +108,18 @@ export function learnedBias(deltas = []) {
   if (d.length < 2 || !(d.every(x => x > 0) || d.every(x => x < 0))) return 0;
   return [...d].sort((a, b) => a - b)[Math.floor(d.length / 2)];
 }
+
+// Max saisis (profile.maxes = {exId: {kg, at}}) : valeur sûre ou 0.
+export const maxOf = (maxes, exId) => { const k = maxes?.[exId]?.kg; return typeof k === 'number' && k > 0 && k < 1000 ? k : 0; };
+// Après une séance : un max saisi monte tout seul si une série fait mieux (1RM estimé). Retourne les nouveaux max, ou null.
+export function raiseMaxes(maxes, exercises, now = Date.now()) {
+  let out = null;
+  for (const e of exercises) {
+    const cur = maxOf(maxes, e.exId);
+    if (!cur) continue;
+    const b = Math.max(0, ...e.sets.filter(work).map(s => e1rm(s.kg, s.reps)));
+    if (b > cur) (out ||= { ...maxes })[e.exId] = { kg: Math.round(b * 2) / 2, at: now, auto: true };
+  }
+  return out;
+}
+

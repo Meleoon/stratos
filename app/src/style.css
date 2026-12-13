@@ -410,3 +410,6 @@ details > *:not(summary) { animation: enter .18s ease-out; }
    et le fond de la barre se prolonge jusqu'en bas au cas où. */
 html { min-height: calc(100% + env(safe-area-inset-top, 0px)); }
 .tabs::after { content: ''; position: absolute; top: 100%; left: 0; right: 0; height: 120px; background: inherit; border-top: 0; }
+.pg-max h3 { margin: 0; } .pg-max > p { margin: 4px 0 8px; }
+.pg-max-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
+.pg-max-row span { flex: 1; display: grid; } .pg-max-row input { width: 92px; text-align: center; }

@@ -2,7 +2,7 @@ import { Fragment } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { db, alive, finishedWorkouts, save, uid, useExercises, useSettings, kvGet, kvSet, allExercises } from '../db.js';
 import { CHAINS, withKnowledge, levelUp, critText } from '../skills.js';
-import { suggest, mergeRules, learnedBias } from '../overload.js';
+import { suggest, mergeRules, learnedBias, maxOf, raiseMaxes } from '../overload.js';
 import { bests, newRecords, plates, warmup, fmtKg, fmtSec, fmtDur, workoutStats } from '../calc.js';
 import { Icon, Menu, Sheet, toast, useNow, beep, chime, unlockAudio, useWakeLock } from '../ui.jsx';
 import { ExercisePicker } from './Exercises.jsx';
@@ -31,7 +31,7 @@ const matchPrev = (prev, sets, si) => prev.filter(p => isW(p) === isW(sets[si]))
 
 // Exercice de séance : autant de séries que la dernière fois (ou que la routine), valeurs en indication.
 // rx.fromProgram : les cibles du programme passent avant la dernière séance.
-// ctx (séance du programme) : moteur de surcharge, qui propose charge et reps avec une explication.
+// ctx : moteur de surcharge (dernière séance + max saisis), qui propose charge et reps avec une explication.
 export function newExercise(exId, ws, settings, rx, fromProgram, ctx) {
   const last = ws.find(w => w.exercises.some(e => e.exId === exId))?.exercises.find(e => e.exId === exId);
   const prev = last?.sets || [], tg = rx?.sets || [];
@@ -43,8 +43,9 @@ export function newExercise(exId, ws, settings, rx, fromProgram, ctx) {
     const hist = ws.filter(w => w.exercises.some(e => e.exId === exId)).slice(0, 5).map(w => ({ at: w.start, sets: w.exercises.filter(e => e.exId === exId).flatMap(e => e.sets) }));
     const step = ctx.rules.steps[def.equipment] || settings.kgStep, bias = learnedBias(ctx.bias[exId]), whys = [];
     sets.forEach((s, i) => {
-      if (s.type === 'w' || !tg[i]?.rx) return;
-      const r = suggest(tg[i].rx, hist, { step, rules: ctx.rules, bias, bw: def.type === 'pdc' });
+      const x = tg[i]?.rx ?? (fromProgram ? null : {}); // hors programme : progression depuis la dernière séance
+      if (s.type === 'w' || !x) return;
+      const r = suggest(x, hist, { step, rules: ctx.rules, bias, bw: def.type === 'pdc', max: maxOf(ctx.maxes, exId) });
       s.t0 = s.t; s.t = { ...s.t, kg: r.kg ?? s.t.kg, reps: r.reps ?? s.t.reps };
       if (sug == null && r.kg != null) sug = r.kg;
       if (!whys.includes(r.why)) whys.push(r.why);
@@ -59,10 +60,16 @@ export function newExercise(exId, ws, settings, rx, fromProgram, ctx) {
   };
 }
 
+// Contexte du moteur : règles, corrections apprises, exercices, chaînes de figures, max saisis (profil).
+const engineCtx = async () => ({
+  rules: mergeRules(await kvGet('rules')), bias: await kvGet('obias', {}), exs: await allExercises(),
+  chains: withKnowledge(CHAINS, await kvGet('knowledge')), maxes: (await myProfile())?.maxes
+});
+const myProfile = async () => alive(await db.profile.toArray()).sort((a, b) => b.updatedAt - a.updatedAt)[0] ?? null;
+
 export async function makeWorkout(routine, settings) {
   const ws = await finishedWorkouts();
-  const chains = withKnowledge(CHAINS, await kvGet('knowledge'));
-  const ctx = routine?.fromProgram ? { rules: mergeRules(await kvGet('rules')), bias: await kvGet('obias', {}), exs: await allExercises(), chains } : { chains };
+  const ctx = await engineCtx();
   return {
     id: uid(), name: routine?.name || 'Séance libre', routineId: routine?.id || null, prog: routine?.prog || null,
     start: Date.now(), pausedMs: 0, pausedAt: null, note: '', restEnd: null,
@@ -189,7 +196,7 @@ export function Workout({ w, update, onFinished }) {
 
   async function addExercises(ids) {
     setPicker(false);
-    const ctx = { chains: withKnowledge(CHAINS, await kvGet('knowledge')) };
+    const ctx = await engineCtx();
     mut(c => { c.exercises.push(...ids.map(id => newExercise(id, ws, settings, null, false, ctx))); });
   }
 
@@ -209,6 +216,9 @@ export function Workout({ w, update, onFinished }) {
     const learn = done.filter(e => e.sug != null && e.why), bias = learn.length ? await kvGet('obias', {}) : null;
     for (const e of learn) { const s = e.sets.find(x => x.type !== 'w' && x.kg != null); if (s) bias[e.exId] = [...(bias[e.exId] || []), s.kg - e.sug].slice(-3); }
     if (bias) await kvSet('obias', bias);
+    // Max saisis : mis à jour si une série a fait mieux.
+    const p = await myProfile(), up = p && raiseMaxes(p.maxes, rec.exercises);
+    if (up) { await save('profile', { ...p, maxes: up }); toast('Nouveau max enregistré 💪'); }
     onFinished(rec);
   }
 

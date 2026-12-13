@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { db, save, remove, uid, alive, useLive, finishedWorkouts, useExercises, useSettings, kvGet, kvSet } from '../db.js';
 import { MUSCLES, norm, search } from '../exercises.js';
 import { parseProgram, exportProgram, progressOf, toRoutine, setText, diffPrograms, carryOver, postpone } from '../program.js';
-import { weekStart, dayKey } from '../calc.js';
+import { weekStart, dayKey, e1rm, fmtKg } from '../calc.js';
+import { maxOf } from '../overload.js';
 import { Icon, Sheet, Menu, toast } from '../ui.jsx';
 import { RoutineEdit } from './Routines.jsx';
 import { getSync, syncNow } from '../sync.js';
@@ -98,6 +99,8 @@ export function Program({ onStart }) {
           </div>
         </> : <p>Programme terminé. Bravo ! Importe le suivant depuis le menu ⋯.</p>}
       </section>
+
+      <Maxes p={p} ws={ws} exs={exs} />
 
       <section class="card">
         <div class="pg-week">
@@ -325,3 +328,33 @@ function Review({ program, warnings, replacing, onClose }) {
     </Sheet>
   );
 }
+
+// Mes max : base des charges en % du programme. Saisis ici, montent tout seuls quand une séance fait mieux.
+function Maxes({ p, ws, exs }) {
+  const prof = useLive(async () => alive(await db.profile.toArray()).sort((a, b) => b.updatedAt - a.updatedAt)[0] ?? null, [], null);
+  const ids = [...new Set(p.blocks.flatMap(b => b.weeks.flatMap(w => w.sessions.flatMap(s => s.exercises.filter(x => x.sets.some(t => t.pct != null)).map(x => x.exId)))))];
+  if (!ids.length) return null;
+  const est = id => Math.max(0, ...ws.filter(w => w.exercises.some(e => e.exId === id)).slice(0, 3).flatMap(w => w.exercises.filter(e => e.exId === id).flatMap(e => e.sets.filter(s => s.type !== 'w').map(s => e1rm(s.kg, s.reps)))));
+  const set = async (id, v) => {
+    const kg = parseFloat(String(v).replace(',', '.'));
+    const maxes = { ...(prof?.maxes || {}) };
+    if (kg > 0 && kg < 1000) maxes[id] = { kg: Math.round(kg * 2) / 2, at: Date.now() }; else delete maxes[id];
+    await save('profile', { ...(prof || { id: uid() }), maxes });
+  };
+  return (
+    <section class="card pg-max">
+      <h3>Mes max</h3>
+      <p class="small muted">Ton 1RM (une répétition). Pour les mouvements lestés, la charge ajoutée. Les charges en % du programme en dépendent, ajustées selon ta dernière séance.</p>
+      {ids.map(id => {
+        const ex = exs.find(e => e.id === id), m = maxOf(prof?.maxes, id), e = Math.round(est(id) * 2) / 2;
+        return (
+          <label class="pg-max-row">
+            <span><b>{ex?.name || id}</b><small class="muted">{m ? (prof.maxes[id].auto ? 'mis à jour par une séance' : 'saisi') + (e > m ? ` · estimé ${fmtKg(e)} kg, utilisé` : '') : e ? `estimé d’après tes séances : ${fmtKg(e)} kg` : 'à saisir'}{ex?.type === 'pdc' ? ' · lest' : ''}</small></span>
+            <input type="text" inputmode="decimal" placeholder={e ? fmtKg(e) : 'kg'} value={m ? fmtKg(m) : ''} onChange={ev => set(id, ev.target.value)} />
+          </label>
+        );
+      })}
+    </section>
+  );
+}
+

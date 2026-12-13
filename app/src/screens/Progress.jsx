@@ -14,10 +14,10 @@ import { Skills } from './Skills.jsx';
 const DAYS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
 
-export function Progress({ onStart }) {
+export function Progress({ onStart, initial }) {
   const ws = useLive(finishedWorkouts, [], []);
   const exs = useExercises(), settings = useSettings();
-  const [period, setPeriod] = useState('1m'), [view, setView] = useState('entr');
+  const [period, setPeriod] = useState('1m'), [view, setView] = useState(initial || 'entr');
   const [open, setOpen] = useState(null), [day, setDay] = useState(null);
   const byId = Object.fromEntries(exs.map(e => [e.id, e]));
   const n = settings.streakN;
@@ -99,7 +99,7 @@ export function Progress({ onStart }) {
   );
 }
 
-function MonthCalendar({ ws, onDay }) {
+export function MonthCalendar({ ws, onDay }) {
   const [m, setM] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1).getTime(); });
   const first = new Date(m), y = first.getFullYear(), mo = first.getMonth();
   const nDays = new Date(y, mo + 1, 0).getDate(), lead = (first.getDay() + 6) % 7;

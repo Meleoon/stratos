@@ -8,15 +8,17 @@ import { ExerciseList } from './screens/Exercises.jsx';
 import { Settings } from './screens/Settings.jsx';
 import { Progress } from './screens/Progress.jsx';
 import { Program } from './screens/Program.jsx';
+import { Home } from './screens/Home.jsx';
 import { ImportSheet } from './screens/Share.jsx';
 import { codeFrom } from './share.js';
 import { autoSync } from './sync.js';
 
-// Réglages : ouverts depuis l'icône de l'écran Séance (5 onglets au plus sur un téléphone).
-const TABS = [['seance', 'Séance', 'barbell'], ['programme', 'Programme', 'calendar'], ['historique', 'Historique', 'clock'], ['progres', 'Progrès', 'chart'], ['exercices', 'Exercices', 'list']];
+// Réglages et routines : ouverts depuis l'Accueil (5 onglets au plus sur un téléphone). La séance en cours s'affiche dans l'Accueil.
+const TABS = [['accueil', 'Accueil', 'home'], ['programme', 'Programme', 'calendar'], ['historique', 'Historique', 'clock'], ['progres', 'Progrès', 'chart'], ['exercices', 'Exercices', 'list']];
 
 export function App() {
-  const [tab, setTab] = useState('seance');
+  const [tab, setTab] = useState('accueil'), [sub, setSub] = useState(null);
+  const go = (t, s = null) => { setTab(t); setSub(s); scrollTo(0, 0); };
   const [active, setActive] = useState(undefined); // undefined = chargement
   const [summary, setSummary] = useState(null);
   // Lien de partage ouvert (…#r=…) : on garde le code et on nettoie l'adresse.
@@ -38,25 +40,26 @@ export function App() {
   const start = async routine => {
     if (active && !confirm('Une séance est déjà en cours. La remplacer ?')) return;
     update(await makeWorkout(routine, await getSettings()));
-    setTab('seance');
+    setTab('accueil');
   };
   const finished = async rec => { await db.kv.delete('active'); setActive(null); if (rec) { setSummary(rec); autoSync(); } };
 
   if (active === undefined) return null;
   return (
     <>
-      <main class={'main' + (active && tab === 'seance' ? ' in-workout' : '')}>
-        {tab === 'seance' && (active ? <Workout w={active} update={update} onFinished={finished} /> : <Routines onStart={start} onSettings={() => setTab('reglages')} />)}
+      <main class={'main' + (active && tab === 'accueil' ? ' in-workout' : '')}>
+        {tab === 'accueil' && (active ? <Workout w={active} update={update} onFinished={finished} /> : <Home onStart={start} go={go} />)}
+        {tab === 'routines' && <Routines onStart={start} onBack={() => go('accueil')} />}
         {tab === 'programme' && <Program onStart={start} />}
         {tab === 'historique' && <History onStart={start} />}
         {tab === 'exercices' && <div class="page"><h2>Exercices</h2><ExerciseList /></div>}
-        {tab === 'progres' && <Progress onStart={start} />}
-        {tab === 'reglages' && <Settings onBack={() => setTab('seance')} />}
+        {tab === 'progres' && <Progress key={sub} initial={sub} onStart={start} />}
+        {tab === 'reglages' && <Settings onBack={() => go('accueil')} />}
       </main>
       <nav class="tabs">
         {TABS.map(([id, label, icon]) => (
-          <button class={'tab' + (tab === id ? ' on' : '')} onClick={() => setTab(id)} aria-current={tab === id}>
-            <Icon n={icon} /><span>{label}</span>{id === 'seance' && active && <i class="dot" />}
+          <button class={'tab' + (tab === id ? ' on' : '')} onClick={() => go(id)} aria-current={tab === id}>
+            <Icon n={icon} /><span>{active && id === 'accueil' ? 'Séance' : label}</span>{id === 'accueil' && active && <i class="dot" />}
           </button>
         ))}
       </nav>

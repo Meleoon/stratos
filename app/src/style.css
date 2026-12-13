@@ -348,3 +348,31 @@ details > summary h3 { display: inline; }
 .sk-steps { display: flex; gap: 4px; margin: 4px 0 8px; } .sk-steps i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
 .sk-steps i.done { background: var(--muted); } .sk-steps i.on { background: var(--accent); }
 .sk .ok { color: var(--accent); }
+
+/* Densité compacte (par défaut) : texte et marges réduits ; les cases de saisie des séries gardent 44 px. */
+[data-density="compact"] body { font-size: 15px; }
+[data-density="compact"] { --pad: 12px; --tab-h: 54px; }
+[data-density="compact"] .card { padding: 12px; }
+[data-density="compact"] .card > * + * { margin-top: 8px; }
+[data-density="compact"] .page > * + * { margin-top: 12px; }
+[data-density="compact"] .page > h2:first-child, [data-density="compact"] .sec-head h2 { font-size: 1.7rem; margin: 6px 0 10px; }
+[data-density="compact"] .set-row { margin: 2px 0; }
+
+/* Accueil */
+.home-top { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.home-top > .card { margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 2px; }
+.flame svg { fill: var(--line); stroke: none; }
+.flame b { font-size: 2rem; line-height: 1; }
+.flame.lit svg { fill: var(--accent); transform-origin: 50% 90%; animation: flicker 1.6s ease-in-out infinite; }
+.flame.fading svg { fill: var(--warm); animation: fade 0.9s ease-in-out infinite; }
+.flame.fading small { color: var(--warm); }
+@keyframes flicker { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.06, .96) rotate(-2deg); } }
+@keyframes fade { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+.rank-card { color: var(--text); }
+.rank-comps { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; font-size: .72rem; color: var(--muted); }
+.rank-comps i { font-style: normal; } .rank-comps b { color: var(--text); }
+.goal { display: block; width: 100%; background: none; border: 0; padding: 6px 0; text-align: left; color: var(--text); }
+.goal > span { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; } .goal small { text-align: right; }
+.goal .pg-bar { margin-top: 4px; } .pg-bar.late i { background: var(--warm); }
+.daily { border-color: var(--accent2); }
+@media (prefers-reduced-motion: reduce) { .flame svg { animation: none !important; } }

@@ -11,6 +11,7 @@ export const THEMES = [
   ['pixel', 'Pixel', 'Bords épais, ombres franches, rétro']
 ];
 export const MODES = [['auto', 'Auto'], ['jour', 'Jour'], ['nuit', 'Nuit']];
+export const DENSITIES = [['compact', 'Compact'], ['normal', 'Normal']];
 
 const KEY = 'fonte-look';
 const dark = matchMedia('(prefers-color-scheme: dark)');
@@ -20,7 +21,8 @@ export function getLook() {
   try { l = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
   return {
     theme: THEMES.some(t => t[0] === l.theme) ? l.theme : 'braise',
-    mode: MODES.some(m => m[0] === l.mode) ? l.mode : 'auto'
+    mode: MODES.some(m => m[0] === l.mode) ? l.mode : 'auto',
+    density: l.density === 'normal' ? 'normal' : 'compact'
   };
 }
 export const resolvedMode = mode => (mode === 'auto' ? (dark.matches ? 'nuit' : 'jour') : mode);
@@ -29,6 +31,7 @@ export function applyLook(look = getLook()) {
   const h = document.documentElement;
   h.dataset.theme = look.theme;
   h.dataset.mode = resolvedMode(look.mode);
+  h.dataset.density = look.density;
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(h).getPropertyValue('--bg').trim());
 }
 export function setLook(look) {

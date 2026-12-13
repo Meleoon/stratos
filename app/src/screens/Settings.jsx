@@ -8,7 +8,7 @@ import { Icon, toast } from '../ui.jsx';
 import { Chips } from '../chart.jsx';
 import { SyncCards } from './Sync.jsx';
 import { resendAll, autoSync } from '../sync.js';
-import { THEMES, MODES, getLook, setLook, resolvedMode } from '../theme.js';
+import { THEMES, MODES, DENSITIES, getLook, setLook, resolvedMode } from '../theme.js';
 
 const REST = [0, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300];
 
@@ -55,6 +55,8 @@ export function Settings({ onBack }) {
           ))}
         </div>
         <p class="muted small">Auto suit le réglage clair / sombre de l’iPhone. Choix propre à cet appareil.</p>
+        <b class="small">Densité</b>
+        <Chips items={DENSITIES} value={look.density} onChange={density => changeLook({ ...look, density })} />
       </section>
       <section class="card">
         <h3>Séance</h3>

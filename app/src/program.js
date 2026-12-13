@@ -134,7 +134,7 @@ export const toRoutine = (p, session) => ({
   exercises: session.exercises.filter(x => x.exId).map(x => ({
     // shortcut: les % du max restent en note tant que le moteur (étape 3) ne connaît pas les max.
     key: uid(), exId: x.exId, rest: x.rest, ss: x.ss, note: [x.note, pctNote(x.sets)].filter(Boolean).join(' '),
-    sets: x.sets.map(s => ({ type: s.type, kg: s.kg, reps: s.repsMax ?? s.reps, sec: s.secMax ?? s.sec, rpe: s.rpe }))
+    sets: x.sets.map(s => ({ type: s.type, kg: s.kg, reps: s.repsMax ?? s.reps, sec: s.secMax ?? s.sec, rpe: s.rpe, rx: { cat: s.cat, reps: s.reps, repsMax: s.repsMax, kg: s.kg, pct: s.pct, rpe: s.rpe } }))
   }))
 });
 

@@ -7,7 +7,7 @@
     "dev": "vite --host",
     "build": "vite build",
     "preview": "vite preview --host",
-    "test": "node --test src/calc.test.js src/exercises.test.js src/share.test.js src/sync.test.js src/ranks.test.js src/defis.test.js src/program.test.js"
+    "test": "node --test src/calc.test.js src/exercises.test.js src/share.test.js src/sync.test.js src/ranks.test.js src/defis.test.js src/program.test.js src/overload.test.js"
   },
   "dependencies": {
     "dexie": "^4.4.7",

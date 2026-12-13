@@ -337,3 +337,9 @@ details > summary { cursor: pointer; min-height: 32px; }
 .pg-phase-row { display: grid; grid-template-columns: 1fr 56px 56px auto; gap: 6px; align-items: center; margin-bottom: 6px; }
 .pg-go { grid-template-columns: 2fr; grid-auto-flow: column; grid-auto-columns: 1fr; }
 .routine-top > .pg-block { flex: 1; min-width: 0; }
+.sug-why { color: var(--muted); margin: -4px 0 8px; }
+.sug-why .link { background: none; border: 0; padding: 0 4px; color: var(--accent); font: inherit; text-decoration: underline; min-height: 0; }
+.rule-cat { border-top: 1px solid var(--line); padding: 8px 0; }
+.rule-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+.rule-grid input { width: 64px; }
+details > summary h3 { display: inline; }

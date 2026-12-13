@@ -1,6 +1,7 @@
 import { Fragment } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { finishedWorkouts, save, uid, useExercises, useSettings } from '../db.js';
+import { finishedWorkouts, save, uid, useExercises, useSettings, kvGet, kvSet, allExercises } from '../db.js';
+import { suggest, mergeRules, learnedBias } from '../overload.js';
 import { bests, newRecords, plates, warmup, fmtKg, fmtSec, fmtDur, workoutStats } from '../calc.js';
 import { Icon, Menu, Sheet, toast, useNow, beep, chime, unlockAudio, useWakeLock } from '../ui.jsx';
 import { ExercisePicker } from './Exercises.jsx';
@@ -29,23 +30,40 @@ const matchPrev = (prev, sets, si) => prev.filter(p => isW(p) === isW(sets[si]))
 
 // Exercice de séance : autant de séries que la dernière fois (ou que la routine), valeurs en indication.
 // rx.fromProgram : les cibles du programme passent avant la dernière séance.
-export function newExercise(exId, ws, settings, rx, fromProgram) {
+// ctx (séance du programme) : moteur de surcharge, qui propose charge et reps avec une explication.
+export function newExercise(exId, ws, settings, rx, fromProgram, ctx) {
   const last = ws.find(w => w.exercises.some(e => e.exId === exId))?.exercises.find(e => e.exId === exId);
   const prev = last?.sets || [], tg = rx?.sets || [];
   const n = Math.max(rx ? tg.length : prev.length, 1);
+  const sets = Array.from({ length: n }, (_, i) => ({ key: uid(), type: (tg[i] || prev[i])?.type || 'n', done: false, t: fromProgram ? { ...target(tg[i] || prev[i]), rpe: tg[i]?.rpe } : target(prev[i] || tg[i]) }));
+  let why = null, sug = null;
+  const def = ctx?.exs.find(e => e.id === exId);
+  if (ctx && def && !['duree', 'cardio'].includes(def.type)) {
+    const hist = ws.filter(w => w.exercises.some(e => e.exId === exId)).slice(0, 5).map(w => ({ at: w.start, sets: w.exercises.filter(e => e.exId === exId).flatMap(e => e.sets) }));
+    const step = ctx.rules.steps[def.equipment] || settings.kgStep, bias = learnedBias(ctx.bias[exId]), whys = [];
+    sets.forEach((s, i) => {
+      if (s.type === 'w' || !tg[i]?.rx) return;
+      const r = suggest(tg[i].rx, hist, { step, rules: ctx.rules, bias });
+      s.t0 = s.t; s.t = { ...s.t, kg: r.kg ?? s.t.kg, reps: r.reps ?? s.t.reps };
+      if (sug == null && r.kg != null) sug = r.kg;
+      if (!whys.includes(r.why)) whys.push(r.why);
+    });
+    why = whys.slice(0, 2).join(' · ') || null;
+  }
   return {
-    key: uid(), exId, rest: rx?.rest ?? last?.rest ?? settings.rest, ss: rx?.ss ?? null, note: rx?.note || '',
+    key: uid(), exId, rest: rx?.rest ?? last?.rest ?? settings.rest, ss: rx?.ss ?? null, note: rx?.note || '', why, sug,
     showRpe: tg.some(s => s.rpe != null) || undefined, showNote: !!rx?.note || undefined,
-    sets: Array.from({ length: n }, (_, i) => ({ key: uid(), type: (tg[i] || prev[i])?.type || 'n', done: false, t: fromProgram ? { ...target(tg[i] || prev[i]), rpe: tg[i]?.rpe } : target(prev[i] || tg[i]) }))
+    sets
   };
 }
 
 export async function makeWorkout(routine, settings) {
   const ws = await finishedWorkouts();
+  const ctx = routine?.fromProgram ? { rules: mergeRules(await kvGet('rules')), bias: await kvGet('obias', {}), exs: await allExercises() } : null;
   return {
     id: uid(), name: routine?.name || 'Séance libre', routineId: routine?.id || null, prog: routine?.prog || null,
     start: Date.now(), pausedMs: 0, pausedAt: null, note: '', restEnd: null,
-    exercises: (routine?.exercises || []).map(rx => newExercise(rx.exId, ws, settings, rx, routine.fromProgram))
+    exercises: (routine?.exercises || []).map(rx => newExercise(rx.exId, ws, settings, rx, routine.fromProgram, ctx))
   };
 }
 
@@ -180,9 +198,13 @@ export function Workout({ w, update, onFinished }) {
     const rec = {
       id: w.id, name: w.name.trim() || 'Séance', routineId: w.routineId, prog: w.prog || null, start: w.start, end,
       pausedMs: w.pausedMs + (w.pausedAt ? end - w.pausedAt : 0), note: w.note,
-      exercises: done.map(e => ({ exId: e.exId, name: byId[e.exId]?.name || e.exId, rest: e.rest, ss: e.ss, note: e.note, sets: e.sets.map(({ key, t, ...s }) => s) }))
+      exercises: done.map(e => ({ exId: e.exId, name: byId[e.exId]?.name || e.exId, rest: e.rest, ss: e.ss, note: e.note, sets: e.sets.map(({ key, t, t0, ...s }) => s) }))
     };
     await save('workouts', rec);
+    // Apprentissage : écart entre la charge faite et la charge proposée (3 derniers par exercice).
+    const learn = done.filter(e => e.sug != null && e.why), bias = learn.length ? await kvGet('obias', {}) : null;
+    for (const e of learn) { const s = e.sets.find(x => x.type !== 'w' && x.kg != null); if (s) bias[e.exId] = [...(bias[e.exId] || []), s.kg - e.sug].slice(-3); }
+    if (bias) await kvSet('obias', bias);
     onFinished(rec);
   }
 
@@ -216,6 +238,7 @@ export function Workout({ w, update, onFinished }) {
               <h3>{def.name}{ex.ss && <span class="tag">superset</span>}</h3>
               <button class="icon-btn" onClick={() => setMenu({ kind: 'ex', ei })} aria-label="Options de l’exercice"><Icon n="dots" /></button>
             </div>
+            {ex.why && <p class="small sug-why">{ex.why} <button class="link" onClick={() => mut(c => { const x = c.exercises[ei]; x.why = null; x.sug = null; x.sets.forEach(s => { if (s.t0) s.t = s.t0; }); })}>Ignorer</button></p>}
             {ex.showNote && <textarea class="note" rows="1" placeholder="Note sur l’exercice" value={ex.note} onInput={e => mut(c => { c.exercises[ei].note = e.target.value; })} />}
             <div class="set-row head" style={{ '--cols': fields.length }}>
               <span>Série</span><span>Précédent</span>{fields.map(f => <span>{f.label}</span>)}<span class="sr">Fait</span>

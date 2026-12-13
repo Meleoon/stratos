@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { suggest, learnedBias, mergeRules, DEFAULT_RULES } from './overload.js';
+
+const NOW = Date.UTC(2026, 11, 13), day = 864e5;
+const h = (daysAgo, ...sets) => ({ at: NOW - daysAgo * day, sets: sets.map(([kg, reps, rpe]) => ({ kg, reps, rpe, type: 'n' })) });
+const o = { step: 2.5, now: NOW };
+
+test('première fois : charge du programme, sinon conseil prudent', () => {
+  assert.equal(suggest({ kg: 100, reps: 5, rpe: 8 }, [], o).kg, 100);
+  const r = suggest({ reps: 5 }, [], o);
+  assert.equal(r.kg, null); assert.match(r.why, /Première fois/);
+  assert.match(suggest({ reps: 5, pct: 70 }, [], o).why, /test/);
+});
+
+test('RPE plus bas que prévu : hausse plafonnée, expliquée', () => {
+  const r = suggest({ reps: 5, rpe: 8 }, [h(3, [100, 5, 7], [100, 5, 7])], o);
+  assert.equal(r.kg, 102.5); assert.match(r.why, /\+2,5 kg car RPE 7 au lieu de 8/);
+  const big = suggest({ reps: 5, rpe: 9 }, [h(3, [100, 5, 6], [100, 5, 6])], o); // 2 paliers mais ≤ +5 %
+  assert.equal(big.kg, 105);
+  assert.equal(suggest({ reps: 5, rpe: 9 }, [h(3, [40, 5, 6])], o).kg, 42.5); // +5 % < 1 palier : un palier quand même
+});
+
+test('garde-fous : RPE trop haut, RPE 10, reps manquées, décharge, reprise', () => {
+  assert.equal(suggest({ reps: 5, rpe: 8 }, [h(3, [100, 5, 9])], o).kg, 100);
+  assert.equal(suggest({ reps: 5, rpe: 8 }, [h(3, [100, 5, 10])], o).kg, 100);
+  assert.equal(suggest({ reps: 5, rpe: 8 }, [h(3, [100, 4, 8])], o).kg, 100);
+  const two = suggest({ reps: 5 }, [h(3, [100, 4]), h(6, [100, 3])], o);
+  assert.equal(two.kg, 95); assert.match(two.why, /−5 %/);
+  assert.match(suggest({ reps: 5 }, [h(3, [100, 4]), h(6, [100, 3]), h(9, [100, 4])], o).why, /décharge/);
+  const back = suggest({ reps: 5 }, [h(40, [100, 5, 7])], o);
+  assert.equal(back.kg, 90); assert.match(back.why, /Reprise/);
+});
+
+test('double progression : reps puis charge', () => {
+  const s = { cat: 'hypertrophie', reps: 8, repsMax: 12 };
+  const a = suggest(s, [h(3, [50, 10, 8], [50, 9, 8.5])], o);
+  assert.deepEqual([a.kg, a.reps], [50, 10]);
+  const b = suggest(s, [h(3, [50, 12, 8], [50, 12, 8.5])], o);
+  assert.deepEqual([b.kg, b.reps], [52.5, 8]);
+});
+
+test('programme prioritaire : charge bornée autour de la cible, % du max', () => {
+  assert.equal(suggest({ kg: 100, reps: 5, rpe: 8 }, [h(3, [100, 5, 8])], o).kg, 100);
+  assert.equal(suggest({ kg: 100, reps: 5, rpe: 8 }, [h(3, [100, 5, 6])], o).kg, 105); // ≤ +5 % de la cible
+  assert.equal(suggest({ kg: 100, reps: 5, rpe: 8 }, [h(3, [60, 5, 6])], o).kg, 90); // jamais < −10 % de la cible
+  const p = suggest({ reps: 6, pct: 70, rpe: 8 }, [h(3, [100, 5, 8])], o); // max estimé 116,7 kg
+  assert.equal(p.kg, 82.5); assert.match(p.why, /70 % de ton max/);
+});
+
+test('poids du corps : progression en répétitions', () => {
+  const r = suggest({ reps: 8, repsMax: 12 }, [h(3, [0, 9], [0, 8])], o);
+  assert.deepEqual([r.kg, r.reps], [null, 9]);
+});
+
+test('corrections apprises et règles fusionnées', () => {
+  assert.equal(learnedBias([2.5, 2.5, 5]), 2.5);
+  assert.equal(learnedBias([2.5, -2.5]), 0);
+  assert.equal(learnedBias([2.5]), 0);
+  assert.equal(suggest({ kg: 100, reps: 5 }, [], { ...o, bias: 10 }).kg, 102.5); // plafonné à un palier
+  const r = mergeRules({ maxJumpPct: 999, cats: { lourd: { rpe: 9, mode: 'x', hi: 0 } }, steps: { barre: 1.25 } });
+  assert.equal(r.maxJumpPct, DEFAULT_RULES.maxJumpPct); assert.equal(r.cats.lourd.rpe, 9);
+  assert.equal(r.cats.lourd.mode, 'rpe'); assert.equal(r.steps.barre, 1.25);
+});

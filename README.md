@@ -41,3 +41,13 @@ Ouvrir l'adresse GitHub Pages dans Safari → Partager → « Sur l'écran d'acc
       course GPS contre une course précédente (temps et distance seulement, pas de parcours).
 3. ✅ Synchro : voir H ci-dessus.
 4. ✅ Lecture depuis le Dashboard (`server.js` : `/api/hevy` lit Fonte dès que `fonte.json` existe).
+5. ✅ Programme : import JSON contrôlé (« Voici ce que j'ai compris »), blocs, semaines, phases, séance du jour par séquence,
+   Passer / Décaler, édition complète, versions et annuler / rétablir, comparaison au réimport avec avancement gardé.
+   Le programme perso n'est jamais dans ce dépôt : il s'importe depuis un fichier privé.
+6. ✅ Surcharge progressive : `app/src/overload.js` (testé), charge et reps proposées avec explication, règles modifiables
+   (Réglages › Règles de progression), apprentissage des corrections, RPE en deux appuis.
+7. ✅ Calisthénie : chaînes de niveaux (`app/src/skills.js`), passage proposé en séance, écran Progrès › Figures,
+   critères provisoires remplacés par un fichier de critères importé (tiré de tes vidéos, jamais embarqué).
+8. ✅ Accueil (flamme, rang, prochaine séance, défi du jour, objectifs, calendrier), densité compacte, graphiques de volume
+   et de répétitions, poids seul (anciennes mensurations masquées et exportables), poids depuis Santé par Raccourci iPhone
+   (`POST /v1/api/weight`, clé d'écriture seule), bibliothèque avec 10 plus utilisés, épingles, schémas animés et conseils.

@@ -38,13 +38,13 @@ export function newExercise(exId, ws, settings, rx, fromProgram, ctx) {
   const n = Math.max(rx ? tg.length : prev.length, 1);
   const sets = Array.from({ length: n }, (_, i) => ({ key: uid(), type: (tg[i] || prev[i])?.type || 'n', done: false, t: fromProgram ? { ...target(tg[i] || prev[i]), rpe: tg[i]?.rpe } : target(prev[i] || tg[i]) }));
   let why = null, sug = null;
-  const def = ctx?.exs.find(e => e.id === exId);
+  const def = ctx?.exs?.find(e => e.id === exId);
   if (ctx && def && !['duree', 'cardio'].includes(def.type)) {
     const hist = ws.filter(w => w.exercises.some(e => e.exId === exId)).slice(0, 5).map(w => ({ at: w.start, sets: w.exercises.filter(e => e.exId === exId).flatMap(e => e.sets) }));
     const step = ctx.rules.steps[def.equipment] || settings.kgStep, bias = learnedBias(ctx.bias[exId]), whys = [];
     sets.forEach((s, i) => {
       if (s.type === 'w' || !tg[i]?.rx) return;
-      const r = suggest(tg[i].rx, hist, { step, rules: ctx.rules, bias });
+      const r = suggest(tg[i].rx, hist, { step, rules: ctx.rules, bias, bw: def.type === 'pdc' });
       s.t0 = s.t; s.t = { ...s.t, kg: r.kg ?? s.t.kg, reps: r.reps ?? s.t.reps };
       if (sug == null && r.kg != null) sug = r.kg;
       if (!whys.includes(r.why)) whys.push(r.why);
@@ -187,9 +187,10 @@ export function Workout({ w, update, onFinished }) {
     else setFocus(null);
   }
 
-  function addExercises(ids) {
+  async function addExercises(ids) {
     setPicker(false);
-    mut(c => { c.exercises.push(...ids.map(id => newExercise(id, ws, settings))); });
+    const ctx = { chains: withKnowledge(CHAINS, await kvGet('knowledge')) };
+    mut(c => { c.exercises.push(...ids.map(id => newExercise(id, ws, settings, null, false, ctx))); });
   }
 
   async function finish() {

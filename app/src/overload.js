@@ -41,7 +41,7 @@ const work = s => s.type !== 'w';
 // hist : séances passées de cet exercice, la plus récente d'abord : [{at, sets:[{kg, reps, rpe, type}]}].
 // opts : {step, rules, now, bias} — bias : correction apprise (kg), plafonnée à un palier.
 // Retour : {kg, reps, why} ; kg null = pas de proposition de charge.
-export function suggest(set, hist, { step = 2.5, rules = DEFAULT_RULES, now = Date.now(), bias = 0 } = {}) {
+export function suggest(set, hist, { step = 2.5, rules = DEFAULT_RULES, now = Date.now(), bias = 0, bw = false } = {}) {
   const cat = rules.cats[set.cat] || null;
   const tgt = set.rpe ?? cat?.rpe ?? 8;
   const lo = set.reps ?? cat?.lo ?? null, hi = set.repsMax ?? set.reps ?? cat?.hi ?? null;
@@ -50,7 +50,7 @@ export function suggest(set, hist, { step = 2.5, rules = DEFAULT_RULES, now = Da
   const last = past[0];
   const best = Math.max(0, ...past.slice(0, 3).flatMap(h => h.sets.map(s => e1rm(s.kg, s.reps))));
   const anchor = set.kg != null ? { kg: set.kg, why: `${fmt(set.kg)} kg prévus au programme` }
-    : set.pct != null && best ? { kg: roundTo((best * set.pct) / 100, step), why: `${set.pct} % de ton max estimé (${fmt(best)} kg)` }
+    : set.pct != null && best ? { kg: roundTo((best * set.pct) / 100, step), why: `${set.pct} % de ton max estimé (${fmt(Math.round(best))} kg)` }
     : null;
   const out = (kg, why, reps = hi) => {
     if (kg != null && bias) { const b = Math.max(-step, Math.min(step, bias)); if (Math.abs(b) >= step / 2) { kg = roundTo(kg + b, step); why += ' · ajusté selon tes corrections'; } }
@@ -60,7 +60,7 @@ export function suggest(set, hist, { step = 2.5, rules = DEFAULT_RULES, now = Da
   if (!last) {
     if (anchor) return out(anchor.kg, anchor.why + ' (première fois : garde 2 à 3 reps en réserve)');
     if (set.pct != null) return out(null, `${set.pct} % du max : fais d'abord un test, ou choisis une charge à RPE ${fmt(tgt)}`);
-    return out(null, `Première fois : choisis une charge où il te reste 2 à 3 reps (RPE ${fmt(Math.min(tgt, 7.5))})`);
+    return out(null, bw ? 'Première fois : séries propres, garde 2 à 3 reps en réserve' : `Première fois : choisis une charge où il te reste 2 à 3 reps (RPE ${fmt(Math.min(tgt, 7.5))})`);
   }
 
   const lk = Math.max(...last.sets.map(s => s.kg || 0)), minReps = Math.min(...last.sets.map(s => s.reps || 0));
@@ -74,6 +74,9 @@ export function suggest(set, hist, { step = 2.5, rules = DEFAULT_RULES, now = Da
   const down = (pct, why) => out(lk ? bounded(roundTo(lk * (1 - pct / 100), step)) : anchor?.kg ?? null, why);
 
   if (days > rules.pauseDays) return down(10, `Reprise après ${Math.round(days / 7)} semaines : −10 %`);
+  // Nouveau format (reps très différentes de la dernière fois) : charge recalculée depuis le max estimé, reps en réserve comprises.
+  if (!anchor && lo != null && best && (minReps < lo - 2 || minReps > hi + 2) && lk > 0)
+    return out(roundTo(best / (1 + (hi + 10 - tgt) / 30), step), `Nouveau format (${hi} reps) : charge tirée de ton max estimé (${fmt(Math.round(best))} kg), RPE ${fmt(tgt)}`);
   if (past.length >= 3 && past.slice(0, 3).every(missed)) return down(10, '3 séances difficiles de suite : décharge conseillée (−10 %)');
   if (past.length >= 2 && missed(past[0]) && missed(past[1])) return down(5, 'Répétitions manquées deux séances de suite : −5 %');
   if (missed(last)) return hold(`Répétitions manquées la dernière fois (${minReps} < ${lo}) : même charge`);

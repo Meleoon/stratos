@@ -54,7 +54,7 @@ Choix pris par défaut, révisables. Date : 13/12/2026.
 
 ## Import du programme (étape 1, faite)
 - **Format d'échange** : `{ app: 'stratos', kind: 'programme', v: 1, program }`, validé par `validateProgram` (`app/src/program.js`) avec des cas piégés testés.
-- **L'import du PDF** produira ce format dès réception du fichier : le lecteur sera écrit pour sa mise en page.
+- **Ton PDF** est un guide rédigé (texte et tableaux), pas une grille semaine par semaine : un lecteur de PDF dans l'appli serait fragile pour un seul document. Il a donc été converti une fois au format d'import, par un script privé : `E:\Perso\Stratos-prive\programme_street_building.py` → `programme-street-building.json` (hors dépôt). Pour une nouvelle version du PDF : on met le script à jour et tu réimportes ; l'écran de comparaison montre les différences et garde ton avancement.
 - **Exercice non reconnu à l'import :**
   - une seule piste dans la bibliothèque : elle est choisie d'office ;
   - plusieurs pistes : l'import est bloqué jusqu'à ton choix ;
@@ -68,4 +68,41 @@ Choix pris par défaut, révisables. Date : 13/12/2026.
   - les vidéos ne sont ni téléchargées ni copiées dans l'appli ;
   - les critères en sont tirés et reformulés, avec la source citée (chaîne, titre de la vidéo) ;
   - le tout dans un fichier de connaissances que tu valides, importé dans l'appli et jamais embarqué.
+
+## Ton programme converti (choix de construction)
+- 25 semaines : Fondations (8, le minimum indiqué), Entrée dans le lest (4), Cycle 1 (13 : volume 4, puissance 4, décharge 1, force 3, test 1).
+- Le PDF fait avancer les étapes quand les objectifs sont validés, pas à date fixe : si tu valides plus tôt, passe les semaines restantes ; plus tard, duplique une semaine.
+- Formats au poids du corps selon ton max : les séries sont en « reps libres » avec la règle en note.
+- Les % portent sur la charge ajoutée (lestés) ou totale (squat, bench) ; affichés en note et convertis en kg par le moteur quand ton max est connu.
+- Séance libre du mercredi et mode « semaine chargée » : en note du programme, pas en séances.
+
+## Versions et annuler (étape 2)
+- Les 30 dernières versions restent sur le téléphone (clé kv `pv:<id>`), pas synchronisées : un autre appareil repart de la version actuelle.
+
+## Surcharge progressive (étape 3)
+- Paliers par défaut : barre 2,5 kg, haltères 2 kg, poulie 2,5 kg, machine 5 kg, lest 1,25 kg (modifiables).
+- Règles : RPE plus bas que prévu → +1 palier (+2 si 2 points d'écart), plafonné à +5 % ; RPE trop haut, RPE 10 ou reps manquées → même charge ; reps manquées 2 fois → −5 % ; 3 fois → décharge −10 % ; pause de plus de 21 jours → −10 % ; double progression pour hypertrophie et endurance ; nouveau format de reps → charge recalculée depuis le max estimé.
+- Programme prioritaire : charge proposée entre −10 % et +5 % de la charge écrite.
+- « Apprendre » : si tu corriges la proposition dans le même sens 2 fois sur 3, elle se décale d'un palier au plus.
+
+## Calisthénie (étape 4)
+- Chaînes : planche, front lever, équilibre, muscle-up, L-sit. Critères provisoires (ex. 15 s en straddle → full planche), marqués « à valider d'après les vidéos ».
+- Le passage est proposé au lancement de la séance, jamais imposé : « Passer au niveau » ou « Pas maintenant » ; retour en arrière dans Progrès › Figures.
+- La forme correcte ne se mesure pas : l'appli te demande de ne valider que si elle était propre.
+
+## Accueil (étape 5)
+- Objectifs de départ : tractions 15, muscle-up 5, dips 20 (repères de ton PDF) ; squat, développé couché et poids sans cible tant que tu n'en fixes pas.
+- Les Routines et la séance libre s'ouvrent depuis l'Accueil ; la séance en cours remplace l'Accueil (onglet renommé « Séance »).
+
+## Poids et Santé (étape 7)
+- Recommandé : un Raccourci iPhone (gratuit, natif). Health Auto Export n'envoie vers un serveur (REST) que dans sa version payante : écarté.
+- Clé dédiée à l'envoi du poids : elle ne peut rien lire ; la clé Dashboard ne peut rien écrire.
+
+## Bibliothèque (étape 8)
+- Schémas : personnage animé dessiné en SVG (une vingtaine de mouvements clés), quelques Ko, hors ligne. Pas de 3D : trop lourd pour le gain.
+- Conseils : textes originaux et généraux, sources citées (livres de référence) ; les conseils tirés de tes vidéos s'ajoutent par le fichier de critères.
+- Épingles : jusqu'à 10, sur ce téléphone.
+
+## Pas encore fait
+- Les critères tirés de tes vidéos : il faut extraire les sous-titres des chaînes avec un outil local (yt-dlp). Rien n'est téléchargé à part le texte, et rien n'est mis dans le dépôt.
 

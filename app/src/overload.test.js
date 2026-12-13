@@ -62,3 +62,8 @@ test('corrections apprises et règles fusionnées', () => {
   assert.equal(r.maxJumpPct, DEFAULT_RULES.maxJumpPct); assert.equal(r.cats.lourd.rpe, 9);
   assert.equal(r.cats.lourd.mode, 'rpe'); assert.equal(r.steps.barre, 1.25);
 });
+
+test('nouveau format de reps : charge recalculée depuis le max estimé', () => {
+  const r = suggest({ reps: 8, rpe: 7.5 }, [h(3, [100, 5, 7], [100, 5, 7])], o); // max estimé 116,7 kg
+  assert.equal(r.kg, 87.5); assert.match(r.why, /Nouveau format/); // 116,7 / (1 + 10,5/30)
+});

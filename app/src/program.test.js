@@ -46,7 +46,9 @@ test('programme : fichiers piégés refusés', () => {
     wrap({ name: 'x', blocks: [{ weeks: [{ sessions: [sess('A', { exId: 'squat', sets: [{ type: 'z' }] })] }] }] }),
     wrap({ name: 'x', blocks: Array(31).fill({ weeks: [] }) }),
     wrap({ name: 'x', phases: [{ name: 'P', from: 1, to: 9 }], blocks: [{ weeks: [{ sessions: [] }] }] }),
-    wrap({ name: 'x', blocks: [{ weeks: [{ sessions: [sess('A', {})] }] }] })
+    wrap({ name: 'x', blocks: [{ weeks: [{ sessions: [sess('A', {})] }] }] }),
+    wrap({ name: 'x', guide: 'abc', blocks: [{ weeks: [{ sessions: [] }] }] }),
+    wrap({ name: 'x', guide: Array(31).fill({ title: 't' }), blocks: [{ weeks: [{ sessions: [] }] }] })
   ];
   for (const d of bad) assert.throws(() => validateProgram(d, LIBRARY), Error, JSON.stringify(d)?.slice(0, 80));
   assert.throws(() => parseProgram('{', LIBRARY), /illisible/);
@@ -55,6 +57,10 @@ test('programme : fichiers piégés refusés', () => {
   assert.equal(p.name, '<b>x</b>');
   assert.equal(p.blocks[0].evil, undefined);
   assert.match(p.id, /^[0-9a-f-]{36}$/);
+  // guide : sections sans titre ou mal formées écartées, textes nettoyés
+  const g = validateProgram(wrap({ name: 'x', guide: [{ title: 'Bases', items: ['a\u202e', 5, 'b'.repeat(900)], evil: 1 }, { items: ['x'] }, 'z'], blocks: [{ weeks: [{ sessions: [sess('A', { exId: 'squat', sets: [{ reps: 5 }] })] }] }] }), LIBRARY).program.guide;
+  assert.deepEqual(g.map(x => [x.title, x.items.length, x.evil]), [['Bases', 2, undefined]]);
+  assert.equal(g[0].items[0], 'a'); assert.equal(g[0].items[1].length, 500);
 });
 
 test('avancement par séquence : fait, passé, prochaine séance, rappel', () => {

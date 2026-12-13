@@ -18,7 +18,7 @@ async function move(table, list, i, d) {
   await save(table, { ...b, order: i });
 }
 
-export function Routines({ onStart, onBack }) {
+export function Routines({ onStart }) {
   const data = useLive(async () => ({ routines: alive(await db.routines.toArray()), folders: alive(await db.folders.toArray()) }), [], { routines: [], folders: [] });
   const exs = useExercises();
   const names = Object.fromEntries(exs.map(e => [e.id, e.name]));
@@ -34,8 +34,9 @@ export function Routines({ onStart, onBack }) {
 
   return (
     <div class="page">
+      <h2>Séance</h2>
+      <button class="btn big wide" onClick={() => onStart(null)}><Icon n="plus" /> Démarrer une séance libre</button>
       <div class="sec-head">
-        {onBack && <button class="icon-btn" onClick={onBack} aria-label="Retour"><Icon n="back" /></button>}
         <h2>Routines</h2>
         <button class="icon-btn" onClick={newFolder} aria-label="Nouveau dossier"><Icon n="folder" /></button>
         <button class="btn small" onClick={() => setEdit({})}><Icon n="plus" size={18} /> Routine</button>

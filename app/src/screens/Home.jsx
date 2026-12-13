@@ -65,7 +65,7 @@ export function Home({ onStart, go }) {
         </> : <p class="small">{program ? 'Programme terminé.' : 'Aucun programme : importe-le dans l’onglet Programme.'}</p>}
         <div class="row2">
           <button class="btn ghost small" onClick={() => onStart(null)}><Icon n="plus" size={18} /> Séance libre</button>
-          <button class="btn ghost small" onClick={() => go('routines')}>Mes routines</button>
+          <button class="btn ghost small" onClick={() => go('seance')}>Mes routines</button>
         </div>
       </section>
 

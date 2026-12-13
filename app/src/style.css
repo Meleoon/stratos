@@ -384,3 +384,9 @@ details > summary h3 { display: inline; }
 .fig-head { fill: var(--text); } .fig-plate { fill: var(--accent); }
 .fig-prop { stroke: var(--muted); stroke-width: 1.5; stroke-linecap: round; } .fig-prop.thick { stroke-width: 3; }
 .tips ul { margin: 4px 0 8px; padding-left: 18px; }
+.pg-guide h3 { margin: 0 0 6px; }
+.pg-guide details { border-top: 1px solid var(--line); padding: 8px 0; }
+.pg-guide summary { cursor: pointer; }
+.pg-guide ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+.resume { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 1px solid var(--accent); color: var(--text); }
+.resume span { display: grid; }

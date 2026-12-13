@@ -5,6 +5,7 @@ import { parseProgram, exportProgram, progressOf, toRoutine, setText, diffProgra
 import { weekStart, dayKey } from '../calc.js';
 import { Icon, Sheet, Menu, toast } from '../ui.jsx';
 import { RoutineEdit } from './Routines.jsx';
+import { getSync, syncNow } from '../sync.js';
 
 // Onglet Programme : séance du jour (par séquence), blocs et semaines avec avancement, import et édition.
 const DAYS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
@@ -46,6 +47,7 @@ export function Program({ onStart }) {
       <section class="card">
         <p>Importe ton programme : tu retrouves ses blocs, semaines et séances, la séance du jour se lance en un appui et tout reste modifiable.</p>
         {importBtn('Importer un programme (.json)')}
+        <button class="btn ghost wide" onClick={async () => { if (!(await getSync())?.token) return toast('Synchronisation non activée : Réglages › Synchronisation.'); try { await syncNow(); toast('Synchronisé'); } catch (e) { toast(e.message); } }}>Récupérer mon programme depuis le serveur</button>
       </section>
       {review && <Review {...review} onClose={() => setReview(null)} />}
     </div>
@@ -110,6 +112,11 @@ export function Program({ onStart }) {
       </section>
 
       {p.phases?.length > 0 && <Phases p={p} cur={nx ? nx.week.n : Infinity} />}
+
+      {p.guide?.length > 0 && <section class="card pg-guide">
+        <h3>Le programme en bref</h3>
+        {p.guide.map((g, i) => <details open={i === 0}><summary><b>{g.title}</b></summary><ul class="small">{g.items.map(t => <li>{t}</li>)}</ul></details>)}
+      </section>}
 
       {p.blocks.map((block, b) => {
         const bp = pr.blocks[b];

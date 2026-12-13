@@ -93,7 +93,9 @@ export function validateProgram(d, knownList) {
     if (from == null || to == null || to < from) fail(BAD);
     return { name: str(ph.name, 80) || 'Phase', from, to };
   });
-  return { program: { id: uid(), name, note: str(p.note, 2000, true), source: str(p.source, 120), phases, blocks, skipped: [] }, warnings };
+  // Synthèse du programme (guide) : sections de texte simple, affichées dans l'onglet Programme.
+  const guide = list(p.guide, 30).map(g => isObj(g) && str(g.title, 80) ? { title: str(g.title, 80), items: list(g.items, 40).map(t => str(t, 500)).filter(Boolean) } : null).filter(Boolean);
+  return { program: { id: uid(), name, note: str(p.note, 2000, true), source: str(p.source, 120), guide, phases, blocks, skipped: [] }, warnings };
 }
 
 export function parseProgram(text, known) {

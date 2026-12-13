@@ -15,7 +15,7 @@ export function History({ onStart }) {
   return (
     <div class="page">
       <h2>Historique</h2>
-      {!ws.length && <p class="muted">Tes séances terminées apparaîtront ici.</p>}
+      {!ws.length && <div class="empty"><Icon n="clock" size={44} /><b>Pas encore de séance</b><p class="muted">Tes séances terminées apparaîtront ici, avec leurs records.</p></div>}
       {ws.map(w => {
         const st = workoutStats(w), m = month(w.start), head = m !== last && (last = m);
         const prs = w.exercises.reduce((n, e) => n + e.sets.filter(s => s.pr?.length).length, 0);

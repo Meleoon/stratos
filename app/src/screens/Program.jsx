@@ -44,8 +44,9 @@ export function Program({ onStart }) {
   if (!p) return (
     <div class="page">
       <h2>Programme</h2>
-      <section class="card">
-        <p>Importe ton programme : tu retrouves ses blocs, semaines et séances, la séance du jour se lance en un appui et tout reste modifiable.</p>
+      <section class="empty">
+        <Icon n="calendar" size={44} /><b>Aucun programme</b>
+        <p class="muted">Récupère ton programme depuis ton serveur, ou importe un fichier : la séance du jour se lance en un appui et tout reste modifiable.</p>
         {importBtn('Importer un programme (.json)')}
         <button class="btn ghost wide" onClick={async () => { if (!(await getSync())?.token) return toast('Synchronisation non activée : Réglages › Synchronisation.'); try { await syncNow(); toast('Synchronisé'); } catch (e) { toast(e.message); } }}>Récupérer mon programme depuis le serveur</button>
       </section>

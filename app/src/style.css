@@ -364,10 +364,10 @@ details > summary h3 { display: inline; }
 .flame svg { fill: var(--line); stroke: none; }
 .flame b { font-size: 2rem; line-height: 1; }
 .flame.lit svg { fill: var(--accent); transform-origin: 50% 90%; animation: flicker 1.6s ease-in-out infinite; }
-.flame.fading svg { fill: var(--warm); animation: fade 0.9s ease-in-out infinite; }
+.flame.fading svg { fill: var(--warm); animation: ember 0.9s ease-in-out infinite; }
 .flame.fading small { color: var(--warm); }
 @keyframes flicker { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.06, .96) rotate(-2deg); } }
-@keyframes fade { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@keyframes ember { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 .rank-card { color: var(--text); }
 .rank-comps { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; font-size: .72rem; color: var(--muted); }
 .rank-comps i { font-style: normal; } .rank-comps b { color: var(--text); }
@@ -390,3 +390,18 @@ details > summary h3 { display: inline; }
 .pg-guide ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
 .resume { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 1px solid var(--accent); color: var(--text); }
 .resume span { display: grid; }
+/* Écran vide : centré dans la hauteur disponible au lieu d'un grand vide en bas. */
+.empty { min-height: calc(100dvh - var(--top) - var(--tab-h) - var(--safe-b) - 320px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; color: var(--muted); padding: 12px 8px; }
+.empty b { color: var(--text); font-size: 1.15rem; } .empty p { margin: 0; max-width: 32ch; } .empty .btn { width: 100%; max-width: 340px; }
+/* Fluidité : entrée douce des écrans et des séries, retour visuel au toucher. */
+body { -webkit-font-smoothing: antialiased; }
+.main > .page, .main > .workout, .main > .resume { animation: enter .22s ease-out; }
+@keyframes enter { from { opacity: 0; transform: translateY(8px); } }
+.set-row:not(.head) { animation: enter .18s ease-out; transition: background .25s; }
+.set-row.done .done-btn { animation: tick .3s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes tick { from { transform: scale(.6); } }
+.tab svg { transition: transform .18s ease-out; } .tab.on svg { transform: translateY(-2px) scale(1.08); }
+.ex-row, .pg-sess, .card > button, .goal { transition: background .12s; }
+.ex-row:active, .pg-sess:active, .goal:active { background: var(--surface2); }
+details > *:not(summary) { animation: enter .18s ease-out; }
+

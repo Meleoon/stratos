@@ -285,8 +285,12 @@ export function Workout({ w, update, onFinished }) {
               <button class="btn ghost small" onClick={() => mut(c => {
                 const sets = c.exercises[ei].sets, l = sets.at(-1);
                 sets.push({ key: uid(), type: !l || l.type === 'w' ? 'n' : l.type, done: false, t: {} });
-                const p = matchPrev(prev, sets, sets.length - 1);
-                sets.at(-1).t = p ? target(p) : l ? (l.done ? target(l) : l.t) : {};
+                const n = sets.at(-1);
+                if (l && l.type !== 'w') {
+                  // Nouvelle série = mêmes charge et reps que la série d'avant (valeurs réelles, modifiables).
+                  n.t = { ...l.t };
+                  for (const k of ['kg', 'reps', 'sec', 'm']) { const v = l[k] ?? l.t?.[k]; if (v != null) n[k] = n.t[k] = v; }
+                } else { const p = matchPrev(prev, sets, sets.length - 1); n.t = p ? target(p) : l ? l.t : {}; }
               })}>
                 <Icon n="plus" size={18} /> Série
               </button>

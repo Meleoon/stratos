@@ -41,7 +41,7 @@ export function Routines({ onStart }) {
         <button class="icon-btn" onClick={newFolder} aria-label="Nouveau dossier"><Icon n="folder" /></button>
         <button class="btn small" onClick={() => setEdit({})}><Icon n="plus" size={18} /> Routine</button>
       </div>
-      {!data.routines.length && <p class="muted">Crée ta première routine (ex. « Haut du corps A ») pour démarrer tes séances en un geste.</p>}
+      {!data.routines.length && <div class="empty"><Icon n="list" size={44} /><b>Aucune routine</b><p class="muted">Crée ta première routine (ex. « Haut du corps A ») pour démarrer tes séances en un geste.</p><button class="btn" onClick={() => setEdit({})}><Icon n="plus" size={18} /> Créer une routine</button></div>}
       {sections.map((f, fi) => {
         const list = data.routines.filter(r => (f.id ? r.folderId === f.id : !folders.some(x => x.id === r.folderId))).sort(byOrder);
         if (!f.id && !list.length) return null;

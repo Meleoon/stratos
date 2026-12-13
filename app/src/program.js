@@ -45,7 +45,8 @@ function cleanExercise(x, known, warn, where) {
   if (typeof x.exId === 'string' && known.byId.has(x.exId)) exId = x.exId;
   else if (name) exId = known.byName.get(norm(name)) ?? null;
   if (!exId && !name) fail(BAD);
-  if (!exId) warn.push(`${where} : exercice « ${name} » absent de la bibliothèque (il sera créé).`);
+  const msg = `exercice « ${name} » absent de la bibliothèque, à associer ou créer.`;
+  if (!exId && !warn.some(w => w.endsWith(msg))) warn.push(`${where} : ${msg}`); // une fois par nom
   const sets = list(x.sets, MAX.sets).map(cleanSet);
   if (!sets.length) warn.push(`${where} : « ${name || exId} » n’a aucune série.`);
   return {
@@ -125,11 +126,14 @@ export function progressOf(p, workouts, now = Date.now()) {
   return { state, next, blocks, total: all.length, done: doneAt.size, late };
 }
 
+const pctNote = sets => { const p = [...new Set(sets.map(s => s.pct).filter(v => v != null))]; return p.length ? `Charge : ${p.join(' puis ')} % du max.` : ''; };
+
 // Séance du programme → modèle de séance (même forme qu'une routine), cibles du programme en priorité.
 export const toRoutine = (p, session) => ({
   id: null, name: session.name, fromProgram: true, prog: { programId: p.id, sessionId: session.id },
   exercises: session.exercises.filter(x => x.exId).map(x => ({
-    key: uid(), exId: x.exId, rest: x.rest, ss: x.ss, note: x.note,
+    // shortcut: les % du max restent en note tant que le moteur (étape 3) ne connaît pas les max.
+    key: uid(), exId: x.exId, rest: x.rest, ss: x.ss, note: [x.note, pctNote(x.sets)].filter(Boolean).join(' '),
     sets: x.sets.map(s => ({ type: s.type, kg: s.kg, reps: s.repsMax ?? s.reps, sec: s.secMax ?? s.sec, rpe: s.rpe }))
   }))
 });
@@ -137,7 +141,7 @@ export const toRoutine = (p, session) => ({
 // Résumé lisible d'une série : « 6–8 × 80 kg @ RPE 8 »
 export function setText(s) {
   const r = (a, b) => (a == null ? '' : b ? `${a}–${b}` : String(a));
-  const amount = s.sec != null ? `${r(s.sec, s.secMax)} s` : `${r(s.reps, s.repsMax) || '?'} reps`;
+  const amount = s.sec != null ? `${r(s.sec, s.secMax)} s` : (r(s.reps, s.repsMax) ? `${r(s.reps, s.repsMax)} reps` : 'reps libres');
   const load = s.kg != null ? ` × ${String(s.kg).replace('.', ',')} kg` : s.pct != null ? ` × ${s.pct} %` : '';
   return `${amount}${load}${s.rpe != null ? ` @ RPE ${String(s.rpe).replace('.', ',')}` : ''}${s.cat ? ` · ${CATS[s.cat]}` : ''}`;
 }

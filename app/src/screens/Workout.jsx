@@ -35,7 +35,7 @@ export function newExercise(exId, ws, settings, rx, fromProgram) {
   const n = Math.max(rx ? tg.length : prev.length, 1);
   return {
     key: uid(), exId, rest: rx?.rest ?? last?.rest ?? settings.rest, ss: rx?.ss ?? null, note: rx?.note || '',
-    showRpe: tg.some(s => s.rpe != null) || undefined,
+    showRpe: tg.some(s => s.rpe != null) || undefined, showNote: !!rx?.note || undefined,
     sets: Array.from({ length: n }, (_, i) => ({ key: uid(), type: (tg[i] || prev[i])?.type || 'n', done: false, t: fromProgram ? { ...target(tg[i] || prev[i]), rpe: tg[i]?.rpe } : target(prev[i] || tg[i]) }))
   };
 }

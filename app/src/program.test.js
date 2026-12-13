@@ -81,5 +81,6 @@ test('séance du programme → séance préchargée', () => {
   const r = toRoutine(p, p.blocks[0].weeks[0].sessions[0]);
   assert.deepEqual(r.prog, { programId: p.id, sessionId: p.blocks[0].weeks[0].sessions[0].id });
   assert.deepEqual(r.exercises[0].sets[0], { type: 'n', kg: 100, reps: 6, sec: null, rpe: 8 });
+  assert.equal(r.exercises[0].note, 'Charge : 80 % du max.'); // % gardé en note
   assert.equal(toRoutine(p, p.blocks[0].weeks[1].sessions[0]).exercises.length, 0); // exercice inconnu non encore créé
 });

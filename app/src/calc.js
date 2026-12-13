@@ -212,3 +212,22 @@ export function review(workouts, kind, t, muscleOf) {
     buckets
   };
 }
+
+// Volume (kg × reps) ou répétitions par semaine (ou par mois), échauffements exclus, semaines vides comprises.
+// keep(exId) filtre les exercices (un exercice, un groupe musculaire) ; null = tout.
+export function volumeBuckets(workouts, { since = 0, metric = 'volume', month = false, keep = null, now = Date.now() } = {}) {
+  const key = t => (month ? new Date(new Date(t).getFullYear(), new Date(t).getMonth(), 1).getTime() : weekStart(t));
+  const sum = new Map();
+  let first = Infinity;
+  for (const w of workouts) {
+    if (w.start < since) continue;
+    let v = 0;
+    for (const e of w.exercises) if (!keep || keep(e.exId)) for (const s of e.sets) if (s.type !== 'w') v += metric === 'reps' ? s.reps || 0 : (s.kg || 0) * (s.reps || 0);
+    const k = key(w.start);
+    sum.set(k, (sum.get(k) || 0) + v);
+    first = Math.min(first, k);
+  }
+  const out = [];
+  for (let k = since ? key(since) : first; k <= key(now) && Number.isFinite(k); k = month ? new Date(new Date(k).getFullYear(), new Date(k).getMonth() + 1, 1).getTime() : nextWeek(k)) out.push({ t: k, v: sum.get(k) || 0 });
+  return out;
+}

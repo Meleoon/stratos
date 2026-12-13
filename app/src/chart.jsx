@@ -45,3 +45,25 @@ export const sinceOf = key => { const d = PERIODS.find(p => p[0] === key)[2]; re
 export const Chips = ({ items, value, onChange }) => (
   <div class="chips seg">{items.map(([k, label]) => <button type="button" class={'chip' + (value === k ? ' on' : '')} onClick={() => onChange(k)}>{label}</button>)}</div>
 );
+
+// Barres : points [{t, v}] (semaines ou mois). Toucher une barre affiche sa valeur.
+export function BarChart({ points, fmt = String, unit = '', month = false }) {
+  const [sel, setSel] = useState(null);
+  if (!points.length || points.every(p => !p.v)) return <p class="muted small">Pas encore de données sur cette période.</p>;
+  const hi = Math.max(...points.map(p => p.v)) || 1, n = points.length, bw = (W - L - R) / n;
+  const y = v => T + (1 - v / hi) * (H - T - B);
+  const s = points[sel ?? n - 1];
+  const label = t => (month ? new Date(t).toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' }) : dShort(t));
+  const pick = e => { const r = e.currentTarget.getBoundingClientRect(); setSel(Math.min(n - 1, Math.max(0, Math.floor((((e.clientX - r.left) / r.width) * W - L) / bw)))); };
+  return (
+    <div class="chart">
+      <div class="chart-val"><b>{fmt(s.v)}{unit && ' ' + unit}</b> <span class="muted small">{month ? label(s.t) : 'semaine du ' + dShort(s.t)}</span></div>
+      <svg viewBox={`0 0 ${W} ${H}`} onClick={pick} role="img" aria-label={`${n} ${month ? 'mois' : 'semaines'}, maximum ${fmt(hi)} ${unit}`}>
+        {[0, hi / 2, hi].map(v => <g><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} class="grid" /><text x={L - 6} y={y(v) + 4} text-anchor="end" class="axis">{fmt(v)}</text></g>)}
+        {points.map((p, i) => p.v > 0 && <rect x={L + i * bw + bw * 0.15} y={y(p.v)} width={Math.max(1, bw * 0.7)} height={H - B - y(p.v)} rx={Math.min(3, bw / 3)} class={'bar' + ((sel ?? n - 1) === i ? ' on' : '')} />)}
+        <text x={L} y={H - 6} class="axis">{label(points[0].t)}</text>
+        <text x={W - R} y={H - 6} text-anchor="end" class="axis">{label(points[n - 1].t)}</text>
+      </svg>
+    </div>
+  );
+}

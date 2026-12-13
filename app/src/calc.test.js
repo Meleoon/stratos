@@ -110,3 +110,19 @@ test('bilans mensuel et annuel', async () => {
   assert.equal(y.count, 4); assert.equal(y.buckets[9], 1); assert.equal(y.buckets[10], 3);
   assert.deepEqual(periodRange('mois', at(11, 31)), [new Date(2026, 11, 1).getTime(), new Date(2027, 0, 1).getTime()]);
 });
+
+test('volume et répétitions par semaine ou par mois, filtres', async () => {
+  const { volumeBuckets, weekStart } = await import('./calc.js');
+  const now = new Date(2026, 11, 13).getTime(), D = 864e5;
+  const ws = [
+    { start: now - 1 * D, exercises: [{ exId: 'squat', sets: [{ type: 'n', kg: 100, reps: 5 }, { type: 'w', kg: 60, reps: 5 }] }, { exId: 'pullup', sets: [{ type: 'n', reps: 10 }] }] },
+    { start: now - 15 * D, exercises: [{ exId: 'squat', sets: [{ type: 'n', kg: 100, reps: 3 }] }] }
+  ];
+  const v = volumeBuckets(ws, { since: now - 21 * D, now });
+  assert.equal(v.length, 4); assert.equal(v.at(-1).t, weekStart(now));
+  assert.deepEqual(v.map(x => x.v), [0, 300, 0, 500]);
+  assert.deepEqual(volumeBuckets(ws, { since: now - 21 * D, now, metric: 'reps', keep: id => id === 'pullup' }).map(x => x.v), [0, 0, 0, 10]);
+  const m = volumeBuckets(ws, { month: true, now });
+  assert.equal(m.length, 2); // novembre (−15 j : 28 nov.) et décembre
+  assert.equal(m.reduce((a, b) => a + b.v, 0), 800);
+});

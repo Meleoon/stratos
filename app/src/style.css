@@ -376,3 +376,4 @@ details > summary h3 { display: inline; }
 .goal .pg-bar { margin-top: 4px; } .pg-bar.late i { background: var(--warm); }
 .daily { border-color: var(--accent2); }
 @media (prefers-reduced-motion: reduce) { .flame svg { animation: none !important; } }
+.chart .bar { fill: var(--accent2); } .chart .bar.on { fill: var(--accent); }

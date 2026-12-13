@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useLive, finishedWorkouts, useExercises, useSettings, kvSet } from '../db.js';
 import { MUSCLES } from '../exercises.js';
-import { globalStats, streaks, weekStart, dayKey, fmtDur, fmtKg } from '../calc.js';
-import { Chips, PERIODS, sinceOf } from '../chart.jsx';
+import { globalStats, streaks, weekStart, dayKey, fmtDur, fmtKg, volumeBuckets } from '../calc.js';
+import { Chips, PERIODS, sinceOf, BarChart } from '../chart.jsx';
 import { Sheet, dateFr } from '../ui.jsx';
 import { WorkoutDetail } from './History.jsx';
 import { Body } from './Body.jsx';
@@ -84,6 +84,7 @@ export function Progress({ onStart, initial }) {
         {muscles.length > 0 && <p class="muted small">Muscle principal = 1 série, muscle secondaire = ½ série. Échauffements exclus.</p>}
       </section>
 
+      <VolumeCard ws={ws} byId={byId} />
       <Review ws={ws} byId={byId} />
       <MonthCalendar ws={ws} onDay={openDay} />
       <YearMap ws={ws} />
@@ -158,6 +159,32 @@ function YearMap({ ws }) {
           {cells.map(c => <rect x={20 + c.x * (C + G)} y={16 + c.y * (C + G)} width={C} height={C} rx="2" class={'hm' + Math.min(c.n, 2)} />)}
         </svg>
       </div>
+    </section>
+  );
+}
+
+// Volume total ou répétitions : 3 mois et 1 an par semaine, tout l'historique par mois ; filtre global, groupe ou exercice.
+const VPERIODS = [['3m', '3 mois', 92], ['1a', 'L’année', 366], ['tout', 'Tout', 0]];
+function VolumeCard({ ws, byId }) {
+  const [period, setPeriod] = useState('3m'), [metric, setMetric] = useState('volume'), [filter, setFilter] = useState('');
+  const days = VPERIODS.find(p => p[0] === period)[2], month = period === 'tout';
+  const used = [...new Set(ws.flatMap(w => w.exercises.map(e => e.exId)))].filter(id => byId[id]).sort((a, b) => byId[a].name.localeCompare(byId[b].name, 'fr'));
+  const groups = [...new Set(Object.values(MUSCLES).map(m => m.group))];
+  const keep = !filter ? null : filter.startsWith('g:') ? id => MUSCLES[byId[id]?.muscle]?.group === filter.slice(2) : id => id === filter;
+  const pts = volumeBuckets(ws, { since: days ? Date.now() - days * 864e5 : 0, metric, month, keep });
+  const total = pts.reduce((a, p) => a + p.v, 0);
+  const fmt = v => (metric === 'volume' && v >= 10000 ? fmtKg(Math.round(v / 100) / 10) + ' t' : fmtKg(Math.round(v)));
+  return (
+    <section class="card">
+      <div class="routine-top"><h3>{metric === 'volume' ? 'Volume' : 'Répétitions'}</h3><Chips items={[['volume', 'Volume'], ['reps', 'Reps']]} value={metric} onChange={setMetric} /></div>
+      <Chips items={VPERIODS.map(([k, l]) => [k, l])} value={period} onChange={setPeriod} />
+      <select aria-label="Filtre" value={filter} onChange={e => setFilter(e.target.value)}>
+        <option value="">Tous les exercices</option>
+        <optgroup label="Groupes musculaires">{groups.map(g => <option value={'g:' + g}>{g}</option>)}</optgroup>
+        <optgroup label="Exercices">{used.map(id => <option value={id}>{byId[id].name}</option>)}</optgroup>
+      </select>
+      <BarChart points={pts} fmt={fmt} unit={metric === 'volume' && !(Math.max(...pts.map(p => p.v)) >= 10000) ? 'kg' : ''} month={month} />
+      <p class="muted small">Total : {fmt(total)}{metric === 'volume' ? (total >= 10000 ? '' : ' kg') : ' reps'} · par {month ? 'mois' : 'semaine'}, échauffements exclus{metric === 'volume' ? ', poids du corps non compté (seul le lest l’est)' : ''}.</p>
     </section>
   );
 }

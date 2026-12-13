@@ -90,7 +90,7 @@ export function Program({ onStart }) {
         {p.brief?.why && <p><b>Pourquoi</b>{p.brief.why}</p>}
         {p.brief?.goal && <p><b>But</b>{p.brief.goal}</p>}
         {p.brief?.how.length > 0 && <div><b>Comment</b><ul>{p.brief.how.map(t => <li>{t}</li>)}</ul></div>}
-        {p.link && <a class="btn ghost wide" href={p.link} target="_blank" rel="noopener noreferrer">Programme complet (Google Doc) ↗</a>}
+        {/^https:\/\//.test(p.link || "") && <a class="btn ghost wide" href={p.link} target="_blank" rel="noopener noreferrer">Programme complet (Google Doc) ↗</a>}
       </section>}
 
       <section class="card pg-today">

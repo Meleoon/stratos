@@ -19,7 +19,8 @@ export const CHAINS = [
     { exId: 'full-front-lever', crit: null }] },
   { id: 'handstand', name: 'Handstand', levels: [
     { exId: 'wall-handstand', crit: { sec: 60, sets: 1 } },
-    { exId: 'handstand', crit: null }] },
+    { exId: 'handstand', crit: { sec: 60, sets: 1 } },
+    { exId: 'one-arm-handstand', crit: null }] },
   { id: 'muscle-up', name: 'Muscle-up', levels: [
     { exId: 'pullup', crit: { reps: 15, sets: 1 } },
     { exId: 'chest-to-bar', crit: { reps: 5, sets: 3 } },

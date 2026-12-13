@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { db, save, remove, uid, alive, useLive, finishedWorkouts, useExercises, useSettings, kvGet, kvSet } from '../db.js';
 import { MUSCLES, norm, search } from '../exercises.js';
-import { parseProgram, exportProgram, progressOf, toRoutine, setText, diffPrograms, carryOver, postpone } from '../program.js';
+import { parseProgram, exportProgram, progressOf, toRoutine, setText, diffPrograms, carryOver, postpone, bestOf } from '../program.js';
 import { weekStart, dayKey, e1rm, fmtKg } from '../calc.js';
 import { maxOf } from '../overload.js';
 import { Icon, Sheet, Menu, toast } from '../ui.jsx';
@@ -86,10 +86,18 @@ export function Program({ onStart }) {
         <button class="icon-btn" onClick={() => setMenu({ kind: 'prog' })} aria-label="Options du programme"><Icon n="dots" /></button></div>
       <p class="muted small pg-name">{p.name} · {pr.done}/{pr.total} séances</p>
 
+      {(p.brief || p.link) && <section class="card pg-brief">
+        {p.brief?.why && <p><b>Pourquoi</b>{p.brief.why}</p>}
+        {p.brief?.goal && <p><b>But</b>{p.brief.goal}</p>}
+        {p.brief?.how.length > 0 && <div><b>Comment</b><ul>{p.brief.how.map(t => <li>{t}</li>)}</ul></div>}
+        {p.link && <a class="btn ghost wide" href={p.link} target="_blank" rel="noopener noreferrer">Programme complet (Google Doc) ↗</a>}
+      </section>}
+
       <section class="card pg-today">
         {nx ? <>
           <small class="muted">{nx.block.name} · semaine {nx.w + 1}/{nx.block.weeks.length}{nx.week.deload ? ' · décharge' : ''}</small>
           <h3>{nx.session.name}</h3>
+          {nx.block.goal && <p class="small pg-why">{nx.block.goal}</p>}
           {nx.session.exercises.map(x => <p class="small pg-ex"><b>{exName(x)}</b> <span class="muted">{summary(x)}</span></p>)}
           {pr.late && <p class="small warn">Cette semaine a commencé il y a plus de 9 jours : passe une séance ou continue, c’est toi qui vois.</p>}
           <div class="pg-go">
@@ -100,6 +108,10 @@ export function Program({ onStart }) {
         </> : <p>Programme terminé. Bravo ! Importe le suivant depuis le menu ⋯.</p>}
       </section>
 
+      {p.brief?.beat.length > 0 && <Beat items={p.brief.beat} ws={ws} exs={exs} />}
+
+      <details class="pg-all">
+      <summary class="btn ghost wide">Tout le programme, mes max et ma semaine</summary>
       <Maxes p={p} ws={ws} exs={exs} />
 
       <section class="card">
@@ -117,7 +129,7 @@ export function Program({ onStart }) {
 
       {p.phases?.length > 0 && <Phases p={p} cur={nx ? nx.week.n : Infinity} />}
 
-      {p.guide?.length > 0 && <section class="card pg-guide">
+      {!p.brief && p.guide?.length > 0 && <section class="card pg-guide">
         <h3>Le programme en bref</h3>
         {p.guide.map((g, i) => <details open={i === 0}><summary><b>{g.title}</b></summary><ul class="small">{g.items.map(t => <li>{t}</li>)}</ul></details>)}
       </section>}
@@ -156,6 +168,7 @@ export function Program({ onStart }) {
           </section>
         );
       })}
+      </details>
 
       {menu?.kind === 'prog' && <Menu title={p.name} onClose={() => setMenu(null)} items={[
         { label: 'Exporter le programme (.json)', fn: exportIt },
@@ -358,3 +371,27 @@ function Maxes({ p, ws, exs }) {
   );
 }
 
+
+// À dépasser : où tu en es (max saisi ou meilleure série) face au prochain palier.
+function Beat({ items, ws, exs }) {
+  const prof = useLive(async () => alive(await db.profile.toArray()).sort((a, b) => b.updatedAt - a.updatedAt)[0] ?? null, [], null);
+  const U = { kg: ' kg', reps: ' reps', s: ' s' };
+  return (
+    <section class="card pg-beat">
+      <h3>À dépasser</h3>
+      {items.map(t => {
+        const ex = t.exId && exs.find(e => e.id === t.exId), sign = t.unit === 'kg' && ex?.type === 'pdc' ? '+' : '';
+        const cur = !t.exId ? 0 : Math.round(Math.max(bestOf(ws, t.exId, t.unit), t.unit === 'kg' ? maxOf(prof?.maxes, t.exId) : 0) * 2) / 2;
+        const i = t.steps.findIndex(v => v > cur), goal = i < 0 ? t.steps.at(-1) : t.steps[i];
+        const fmt = v => sign + (t.unit === 'kg' ? fmtKg(v) : v) + U[t.unit];
+        return (
+          <div class="pg-beat-row">
+            <span><b>{t.label}</b><small class="muted">{i < 0 ? 'Objectif atteint ✓' : (t.steps.length > 1 ? `Palier ${i + 1}/${t.steps.length} · ` : '') + 'toi : ' + (cur ? fmt(cur) : '—')}</small></span>
+            <b class="pg-goal">{fmt(goal)}</b>
+            <div class="pg-bar"><i style={{ width: Math.min(100, goal ? (cur / goal) * 100 : 0) + '%' }} /></div>
+          </div>
+        );
+      })}
+    </section>
+  );
+}

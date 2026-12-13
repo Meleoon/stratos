@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateProgram, parseProgram, progressOf, sessionsOf, toRoutine, setText, exportProgram } from './program.js';
+import { validateProgram, parseProgram, progressOf, sessionsOf, toRoutine, setText, exportProgram, bestOf } from './program.js';
 import { LIBRARY } from './exercises.js';
 
 const wrap = program => ({ app: 'stratos', kind: 'programme', v: 1, program });
@@ -48,7 +48,11 @@ test('programme : fichiers piégés refusés', () => {
     wrap({ name: 'x', phases: [{ name: 'P', from: 1, to: 9 }], blocks: [{ weeks: [{ sessions: [] }] }] }),
     wrap({ name: 'x', blocks: [{ weeks: [{ sessions: [sess('A', {})] }] }] }),
     wrap({ name: 'x', guide: 'abc', blocks: [{ weeks: [{ sessions: [] }] }] }),
-    wrap({ name: 'x', guide: Array(31).fill({ title: 't' }), blocks: [{ weeks: [{ sessions: [] }] }] })
+    wrap({ name: 'x', guide: Array(31).fill({ title: 't' }), blocks: [{ weeks: [{ sessions: [] }] }] }),
+    wrap({ name: 'x', link: 'javascript:alert(1)', blocks: [{ weeks: [{ sessions: [] }] }] }),
+    wrap({ name: 'x', link: 'http://exemple.fr', blocks: [{ weeks: [{ sessions: [] }] }] }),
+    wrap({ name: 'x', brief: 'abc', blocks: [{ weeks: [{ sessions: [] }] }] }),
+    wrap({ name: 'x', brief: { beat: [{ label: 'a', steps: [1e9] }] }, blocks: [{ weeks: [{ sessions: [] }] }] })
   ];
   for (const d of bad) assert.throws(() => validateProgram(d, LIBRARY), Error, JSON.stringify(d)?.slice(0, 80));
   assert.throws(() => parseProgram('{', LIBRARY), /illisible/);
@@ -61,6 +65,18 @@ test('programme : fichiers piégés refusés', () => {
   const g = validateProgram(wrap({ name: 'x', guide: [{ title: 'Bases', items: ['a\u202e', 5, 'b'.repeat(900)], evil: 1 }, { items: ['x'] }, 'z'], blocks: [{ weeks: [{ sessions: [sess('A', { exId: 'squat', sets: [{ reps: 5 }] })] }] }] }), LIBRARY).program.guide;
   assert.deepEqual(g.map(x => [x.title, x.items.length, x.evil]), [['Bases', 2, undefined]]);
   assert.equal(g[0].items[0], 'a'); assert.equal(g[0].items[1].length, 500);
+  // lien https et essentiel : champs inconnus ignorés, unité inconnue → kg, paliers vides écartés
+  const q = validateProgram(wrap({ name: 'x', link: 'https://docs.google.com/document/d/abc/edit', brief: { why: 'w', evil: 1, how: ['a', 3], beat: [{ label: 'Tractions', exId: 'pullup', unit: 'zz', steps: [30, 50] }, { label: 'vide', steps: [] }] }, blocks: [{ weeks: [{ sessions: [sess('A', { exId: 'squat', sets: [{ reps: 5 }] })] }] }] }), LIBRARY).program;
+  assert.equal(q.link, 'https://docs.google.com/document/d/abc/edit');
+  assert.deepEqual(q.brief, { why: 'w', goal: '', how: ['a'], beat: [{ label: 'Tractions', exId: 'pullup', unit: 'kg', steps: [30, 50] }] });
+  assert.equal(validateProgram(wrap({ name: 'x', blocks: [{ weeks: [{ sessions: [] }] }] }), LIBRARY).program.link, null);
+});
+
+test('meilleure valeur : reps sans lest, secondes, kg estimé', () => {
+  const ws = [{ exercises: [{ exId: 'pullup', sets: [{ type: 'n', kg: 0, reps: 12 }, { type: 'n', kg: 10, reps: 5 }, { type: 'w', kg: 0, reps: 20 }] }] }];
+  assert.equal(bestOf(ws, 'pullup', 'reps'), 12);
+  assert.equal(bestOf(ws, 'pullup', 'kg'), 10 * (1 + 5 / 30));
+  assert.equal(bestOf(ws, 'dips', 'reps'), 0);
 });
 
 test('avancement par séquence : fait, passé, prochaine séance, rappel', () => {

@@ -2,9 +2,11 @@
 // Données personnelles : jamais embarquées dans l'appli, seulement importées (téléphone + ton serveur).
 import { fail, isObj, str } from './share.js';
 import { norm } from './exercises.js';
+import { e1rm } from './calc.js';
 
 export const CATS = { lourd: 'Lourd', volume: 'Volume', technique: 'Technique', hypertrophie: 'Hypertrophie', endurance: 'Endurance' };
 const SET_TYPES = ['n', 'w', 'd', 'f'];
+const UNITS = ['kg', 'reps', 's'];
 const MAX = { blocks: 30, weeks: 26, sessions: 14, exercises: 30, sets: 20, phases: 20, json: 2_000_000 };
 const BAD = 'Programme invalide ou abîmé.';
 const uid = () => crypto.randomUUID();
@@ -95,7 +97,17 @@ export function validateProgram(d, knownList) {
   });
   // Synthèse du programme (guide) : sections de texte simple, affichées dans l'onglet Programme.
   const guide = list(p.guide, 30).map(g => isObj(g) && str(g.title, 80) ? { title: str(g.title, 80), items: list(g.items, 40).map(t => str(t, 500)).filter(Boolean) } : null).filter(Boolean);
-  return { program: { id: uid(), name, note: str(p.note, 2000, true), source: str(p.source, 120), guide, phases, blocks, skipped: [] }, warnings };
+  // Lien vers le document source : https seulement (jamais javascript: ou autre).
+  let link = null;
+  if (p.link != null) { try { const u = new URL(str(p.link, 500)); if (u.protocol !== 'https:') fail(BAD); link = u.href; } catch { fail(BAD); } }
+  // L'essentiel : pourquoi, but, comment, et ce qu'il faut dépasser (paliers par exercice).
+  let brief = null;
+  if (p.brief != null) {
+    const b = isObj(p.brief) ? p.brief : fail(BAD);
+    const beat = list(b.beat, 12).map(t => isObj(t) && str(t.label, 80) ? { label: str(t.label, 80), exId: str(t.exId, 60) || null, unit: UNITS.includes(t.unit) ? t.unit : 'kg', steps: list(t.steps, 5).map(v => num(v, 0, 1000)).filter(v => v != null) } : null).filter(t => t?.steps.length);
+    brief = { why: str(b.why, 400, true), goal: str(b.goal, 400, true), how: list(b.how, 8).map(t => str(t, 300)).filter(Boolean), beat };
+  }
+  return { program: { id: uid(), name, note: str(p.note, 2000, true), source: str(p.source, 120), link, brief, guide, phases, blocks, skipped: [] }, warnings };
 }
 
 export function parseProgram(text, known) {
@@ -103,6 +115,17 @@ export function parseProgram(text, known) {
   let d;
   try { d = JSON.parse(text); } catch { fail('Fichier illisible.'); }
   return validateProgram(d, known);
+}
+
+// Meilleure valeur réelle d'un exercice dans l'historique : reps (sans lest), secondes, ou kg (1RM estimé, lest compris).
+export function bestOf(ws, exId, unit) {
+  let best = 0;
+  for (const w of ws) for (const e of w.exercises) if (e.exId === exId) for (const t of e.sets) {
+    if (t.type === 'w') continue;
+    const v = unit === 'reps' ? (t.kg > 0 ? 0 : t.reps) : unit === 's' ? t.sec : e1rm(t.kg, t.reps);
+    if (v > best) best = v;
+  }
+  return best;
 }
 
 export const exportProgram = p => JSON.stringify({ app: 'stratos', kind: 'programme', v: 1, program: p }, null, 1);

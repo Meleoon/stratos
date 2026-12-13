@@ -377,3 +377,4 @@ details > summary h3 { display: inline; }
 .daily { border-color: var(--accent2); }
 @media (prefers-reduced-motion: reduce) { .flame svg { animation: none !important; } }
 .chart .bar { fill: var(--accent2); } .chart .bar.on { fill: var(--accent); }
+.big-num { font-size: 1.8rem; } button.link { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; font: inherit; }

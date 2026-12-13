@@ -13,7 +13,7 @@ const copy = async t => { try { await navigator.clipboard.writeText(t); toast('C
 
 export function SyncCards() {
   const s = useLive(async () => (await db.kv.get('sync'))?.v ?? null, [], null);
-  return s?.token ? <><SyncOn s={s} /><DashboardKeys s={s} /></> : <SyncSetup />;
+  return s?.token ? <><SyncOn s={s} /><DashboardKeys s={s} /><DashboardKeys s={s} scope="poids" /></> : <SyncSetup />;
 }
 
 // Premier branchement : adresse du serveur, puis « premier appareil » ou code d'association.
@@ -92,28 +92,33 @@ function SyncOn({ s }) {
   );
 }
 
-// Clés pour le Dashboard : lecture seule, affichées une seule fois, révocables.
-function DashboardKeys({ s }) {
+// Clés : Dashboard (lecture seule) ou « poids » (envoi du poids depuis Santé par un Raccourci, écriture seule).
+// Affichées une seule fois, révocables.
+function DashboardKeys({ s, scope = 'read' }) {
+  const health = scope === 'poids';
   const [keys, setKeys] = useState(null), [fresh, setFresh] = useState(null);
   const call = (path, opt) => api(s.url, path, { token: s.token, ...opt });
-  const load = () => call('/v1/keys').then(d => setKeys(d.keys)).catch(e => toast(e.message));
+  const load = () => call('/v1/keys').then(d => setKeys(d.keys.filter(k => (k.scope || 'read') === scope))).catch(e => toast(e.message));
   useEffect(() => { load(); }, []);
   const create = async () => {
-    const name = prompt('Nom de la clé', 'Dashboard');
+    const name = prompt('Nom de la clé', health ? 'Raccourci Santé' : 'Dashboard');
     if (name == null) return;
-    try { setFresh(await call('/v1/keys', { method: 'POST', body: { name } })); load(); } catch (e) { toast(e.message); }
+    try { setFresh(await call('/v1/keys', { method: 'POST', body: { name, scope } })); load(); } catch (e) { toast(e.message); }
   };
   const test = async () => {
+    if (health) return toast('Le test se fait depuis le Raccourci : lance-le une fois, la pesée apparaît dans Progrès › Corps.');
     try { await api(s.url, '/v1/api/ping', { token: fresh.key }); const d = await api(s.url, '/v1/api/workouts?limit=1', { token: fresh.key }); toast(`Clé valide : ${d.count} séance(s) lisible(s).`); }
     catch (e) { toast(e.message); }
   };
   return (
     <section class="card">
-      <h3>Accès Dashboard</h3>
-      <p class="muted small">Une clé permet à ton Dashboard de lire tes séances et mensurations. Lecture seule, jamais les photos. Limitée à 60 appels par minute.</p>
+      <h3>{health ? 'Poids depuis Santé' : 'Accès Dashboard'}</h3>
+      {health
+        ? <p class="muted small">Un Raccourci iPhone lit ton dernier poids dans Santé et l’envoie à ton serveur avec une clé qui ne peut rien lire. Gratuit, sans appli en plus.</p>
+        : <p class="muted small">Une clé permet à ton Dashboard de lire tes séances et mensurations. Lecture seule, jamais les photos. Limitée à 60 appels par minute.</p>}
       {keys?.map(k => (
         <div class="hist-line"><span>{k.name}</span><small class="muted">utilisée {ago(k.lastUsed)}</small>
-          <button class="btn ghost small danger" onClick={async () => { if (confirm(`Révoquer « ${k.name} » ? Le Dashboard ne pourra plus lire tes données avec.`)) { await call('/v1/keys/' + k.id, { method: 'DELETE' }); load(); } }}>Révoquer</button></div>
+          <button class="btn ghost small danger" onClick={async () => { if (confirm(`Révoquer « ${k.name} » ? Elle ne pourra plus accéder à ton serveur.`)) { await call('/v1/keys/' + k.id, { method: 'DELETE' }); load(); } }}>Révoquer</button></div>
       ))}
       <button class="btn ghost wide" onClick={create}>Créer une clé</button>
       {fresh && (
@@ -122,7 +127,12 @@ function DashboardKeys({ s }) {
           <p class="key-box">{fresh.key}</p>
           <button class="btn wide" onClick={() => copy(fresh.key)}>Copier la clé</button>
           <button class="btn ghost wide" onClick={test}>Tester la clé</button>
-          <p class="muted small">À coller dans le Dashboard. Ne la mets jamais dans un dépôt Git ni dans un message.</p>
+          {health ? <ol class="small">
+            <li>App Raccourcis › nouveau raccourci › action « Rechercher des échantillons de santé » : Poids, trier par date de début, le plus récent d’abord, limite 1.</li>
+            <li>Action « Obtenir le contenu de l’URL » : adresse <span class="key-box">{s.url}/v1/api/weight</span> méthode POST, en-tête <b>Authorization</b> = <b>Bearer</b> suivi d’un espace et de la clé, corps JSON : <b>kg</b> = la valeur de l’échantillon (en kg), <b>date</b> = sa date de début (format ISO 8601).</li>
+            <li>Onglet Automatisation › « Heure de la journée » (par exemple 9 h) › lancer ce raccourci sans confirmation.</li>
+          </ol> : null}
+          <p class="muted small">{health ? 'Une pesée par jour est gardée (la dernière envoyée). ' : 'À coller dans le Dashboard. '}Ne la mets jamais dans un dépôt Git ni dans un message.</p>
         </Sheet>
       )}
     </section>

@@ -7,7 +7,7 @@ import { handle } from '../src/index.js';
 
 function fakeD1() {
   const db = new DatabaseSync(':memory:');
-  db.exec(readFileSync(new URL('../migrations/0001_init.sql', import.meta.url), 'utf8'));
+  for (const f of ['0001_init.sql', '0002_key_scope.sql']) db.exec(readFileSync(new URL('../migrations/' + f, import.meta.url), 'utf8'));
   const stmt = (sql, args = []) => ({
     bind: (...a) => stmt(sql, a),
     first: async () => db.prepare(sql).get(...args) ?? null,
@@ -123,4 +123,24 @@ test('limitation de débit et CORS', async () => {
   const evil = await call('OPTIONS', '/v1/sync', { origin: 'https://evil.example' });
   assert.equal(evil.status, 403);
   assert.equal((await call('GET', '/v1/status', { origin: 'https://evil.example' })).headers.get('access-control-allow-origin'), null);
+});
+
+test('poids depuis Santé : clé dédiée, écriture seule, une pesée par jour', async () => {
+  const { call } = setup();
+  const A = (await call('POST', '/v1/init', { body: {} })).data.token;
+  const k = (await call('POST', '/v1/keys', { token: A, body: { name: 'Santé', scope: 'poids' } })).data.key;
+  const read = (await call('POST', '/v1/keys', { token: A, body: {} })).data.key;
+  assert.match(k, /^fpw_/);
+  const r = await call('POST', '/v1/api/weight', { token: k, body: { kg: '72,4', date: '2026-12-13T07:30:00Z' } });
+  assert.equal(r.status, 200); assert.equal(r.data.kg, 72.4);
+  await call('POST', '/v1/api/weight', { token: k, body: { kg: 72.1, date: '2026-12-13T08:00:00Z' } }); // même jour : remplace
+  assert.equal((await call('POST', '/v1/api/weight', { token: k, body: { kg: 5 } })).status, 400);
+  assert.equal((await call('POST', '/v1/api/weight', { token: k, body: { kg: 'abc' } })).status, 400);
+  assert.equal((await call('GET', '/v1/api/measures', { token: k })).status, 403, 'la clé poids ne lit rien');
+  assert.equal((await call('POST', '/v1/api/weight', { token: read, body: { kg: 70 } })).status, 403, 'la clé Dashboard n’écrit rien');
+  assert.equal((await call('POST', '/v1/api/weight', { token: A, body: { kg: 70 } })).status, 401);
+  const m = await call('GET', '/v1/api/measures', { token: read });
+  assert.deepEqual(m.data.measures.map(x => x.values.poids), [72.1]);
+  const pulled = await call('POST', '/v1/sync', { token: A, body: { cursor: 0 } });
+  assert.ok(pulled.data.rows.some(x => x.t === 'measures' && x.row.values.poids === 72.1), 'le téléphone reçoit la pesée');
 });

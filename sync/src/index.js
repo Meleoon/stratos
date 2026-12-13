@@ -29,10 +29,10 @@ async function limit(env, key, max, now) {
 async function auth(env, req, table, now) {
   const m = (req.headers.get('authorization') || '').match(/^Bearer (\S{10,200})$/);
   if (!m) fail(401, 'Accès refusé.');
-  const row = await env.DB.prepare(`SELECT id FROM ${table} WHERE hash = ? AND revoked = 0`).bind(await sha256(m[1])).first();
+  const row = await env.DB.prepare(`SELECT id${table === 'keys' ? ', scope' : ''} FROM ${table} WHERE hash = ? AND revoked = 0`).bind(await sha256(m[1])).first();
   if (!row) fail(401, 'Accès refusé (appareil ou clé révoqué ?).');
   await env.DB.prepare(`UPDATE ${table} SET ${table === 'keys' ? 'last_used' : 'last_seen'} = ? WHERE id = ?`).bind(now, row.id).run();
-  return row.id;
+  return table === 'keys' ? row : row.id;
 }
 
 async function body(req) {
@@ -95,6 +95,22 @@ async function dashboardWorkouts(env, limitN) {
   };
 }
 
+// Poids envoyé par un Raccourci iPhone : une pesée par jour (la dernière envoyée gagne), rangée comme une mensuration.
+async function addWeight(env, b, now) {
+  const kg = Number(String(b.kg ?? '').replace(',', '.'));
+  if (!Number.isFinite(kg) || kg < 20 || kg > 400) fail(400, 'Poids invalide (20 à 400 kg).');
+  const d = b.date ? Date.parse(b.date) : now;
+  const t = Number.isFinite(d) && d <= now + 864e5 && d > now - 3650 * 864e5 ? d : now;
+  const id = 'poids-' + new Date(t).toISOString().slice(0, 10);
+  const data = { id, date: t, values: { poids: Math.round(kg * 10) / 10 }, src: 'sante', updatedAt: now };
+  await env.DB.batch([
+    env.DB.prepare(`INSERT INTO rows (tbl, id, updated_at, deleted, data, seq) VALUES ('measures', ?, ?, 0, ?, (SELECT v FROM meta WHERE k = 'seq') + 1)
+      ON CONFLICT (tbl, id) DO UPDATE SET updated_at = excluded.updated_at, deleted = 0, data = excluded.data, seq = excluded.seq`).bind(id, now, JSON.stringify(data)),
+    env.DB.prepare("UPDATE meta SET v = v + 1 WHERE k = 'seq'")
+  ]);
+  return { ok: true, date: new Date(t).toISOString(), kg: data.values.poids };
+}
+
 async function route(req, env, now) {
   const url = new URL(req.url), p = url.pathname, M = req.method;
   const ip = req.headers.get('cf-connecting-ip') || 'local';
@@ -128,9 +144,16 @@ async function route(req, env, now) {
 
   // API Dashboard : clé en lecture seule.
   if (p.startsWith('/v1/api/')) {
+    const key = await auth(env, req, 'keys', now);
+    await limit(env, 'key:' + key.id, 60, now);
+    // Clé « poids » : seulement l'envoi du poids (Raccourci iPhone depuis Santé), aucune lecture.
+    if (p === '/v1/api/weight') {
+      if (M !== 'POST') fail(405, 'Envoi seulement.');
+      if (key.scope !== 'poids') fail(403, 'Cette clé ne peut pas envoyer le poids.');
+      return addWeight(env, await body(req), now);
+    }
+    if (key.scope !== 'read') fail(403, 'Clé réservée à l’envoi du poids.');
     if (M !== 'GET') fail(405, 'Lecture seule.');
-    const keyId = await auth(env, req, 'keys', now);
-    await limit(env, 'key:' + keyId, 60, now);
     if (p === '/v1/api/ping') return { ok: true };
     if (p === '/v1/api/workouts') return dashboardWorkouts(env, url.searchParams.get('limit'));
     if (p === '/v1/api/measures') {
@@ -154,12 +177,12 @@ async function route(req, env, now) {
     return { me: deviceId, devices: results };
   }
   if (p === '/v1/keys' && M === 'GET') {
-    const { results } = await DB.prepare('SELECT id, name, created, last_used AS lastUsed FROM keys WHERE revoked = 0 ORDER BY created').all();
+    const { results } = await DB.prepare('SELECT id, name, scope, created, last_used AS lastUsed FROM keys WHERE revoked = 0 ORDER BY created').all();
     return { keys: results };
   }
   if (p === '/v1/keys' && M === 'POST') {
-    const b = await body(req), key = randomToken('fnt_'), id = crypto.randomUUID();
-    await DB.prepare('INSERT INTO keys (id, hash, name, created) VALUES (?, ?, ?, ?)').bind(id, await sha256(key), cleanName(b.name, 'Dashboard'), now).run();
+    const b = await body(req), scope = b.scope === 'poids' ? 'poids' : 'read', key = randomToken(scope === 'poids' ? 'fpw_' : 'fnt_'), id = crypto.randomUUID();
+    await DB.prepare('INSERT INTO keys (id, hash, name, scope, created) VALUES (?, ?, ?, ?, ?)').bind(id, await sha256(key), cleanName(b.name, scope === 'poids' ? 'Santé' : 'Dashboard'), scope, now).run();
     return { id, key }; // affichée une seule fois
   }
   const del = p.match(/^\/v1\/(devices|keys)\/([0-9a-f-]{36})$/);

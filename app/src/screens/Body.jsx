@@ -7,77 +7,68 @@ import { Icon, Sheet, toast, dateFr } from '../ui.jsx';
 const POSES = [['face', 'Face'], ['profil', 'Profil'], ['dos', 'Dos']];
 export const toDay = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 export const fromDay = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d, 12).getTime(); };
-const unitOf = k => MEASURES.find(m => m[0] === k)[2];
 
 export function Body() {
   return <><Measures /><Photos /></>;
 }
 
-// ——— Mensurations
+// ——— Poids (seule mesure affichée ; les anciennes mensurations restent en base, masquées, avec export)
 function Measures() {
   const entries = useLive(async () => alive(await db.measures.orderBy('date').reverse().toArray()), [], []);
-  const [kind, setKind] = useState('poids'), [period, setPeriod] = useState('6m'), [edit, setEdit] = useState(null);
-  const kinds = MEASURES.filter(([k]) => entries.some(e => typeof e.values?.[k] === 'number'));
-  const cur = kinds.some(m => m[0] === kind) ? kind : kinds[0]?.[0];
-  const series = cur ? measureSeries(entries, cur) : [];
-  const since = sinceOf(period);
+  const [period, setPeriod] = useState('6m'), [edit, setEdit] = useState(null);
+  const series = measureSeries(entries, 'poids'), since = sinceOf(period);
+  const withWeight = entries.filter(e => typeof e.values?.poids === 'number');
+  const others = entries.filter(e => MEASURES.some(([k]) => k !== 'poids' && e.values?.[k] != null));
+  const last = series.at(-1), first = series.find(p => p.t >= since);
+
+  const exportOld = () => {
+    const keys = MEASURES.map(m => m[0]);
+    const csv = ['date;' + MEASURES.map(([, l, u]) => `${l} (${u})`).join(';'),
+      ...[...entries].reverse().map(e => toDay(e.date) + ';' + keys.map(k => (e.values?.[k] != null ? String(e.values[k]).replace('.', ',') : '')).join(';'))].join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' }));
+    a.download = `stratos-mensurations-${toDay(Date.now())}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  };
 
   return (
     <section class="card">
-      <div class="routine-top"><h3>Mensurations</h3><button class="btn small" onClick={() => setEdit({})}><Icon n="plus" size={18} /> Mesure</button></div>
-      {!entries.length && <p class="muted small">Note ton poids et tes tours (taille, bras…) de temps en temps pour suivre leur évolution.</p>}
-      {kinds.length > 0 && (
-        <div class="meas">
-          {kinds.map(([k, label, unit]) => {
-            const s = measureSeries(entries, k), d = s.at(-1).v - s[0].v;
-            return (
-              <button class={'meas-tile' + (k === cur ? ' on' : '')} onClick={() => setKind(k)}>
-                <small>{label}</small><b>{fmtKg(s.at(-1).v)} <small>{unit}</small></b>
-                {s.length > 1 && <small class="muted">{d > 0 ? '+' : ''}{fmtKg(Math.round(d * 10) / 10)}</small>}
-              </button>
-            );
-          })}
-        </div>
-      )}
-      {cur && (
-        <>
-          <Chips items={PERIODS} value={period} onChange={setPeriod} />
-          <LineChart points={series.filter(p => p.t >= since)} fmt={fmtKg} unit={unitOf(cur)} />
-        </>
-      )}
-      {entries.slice(0, 8).map(e => (
+      <div class="routine-top"><h3>Poids</h3><button class="btn small" onClick={() => setEdit({})}><Icon n="plus" size={18} /> Pesée</button></div>
+      {!series.length && <p class="muted small">Note ton poids le matin, ou envoie-le depuis Santé (Réglages › Synchronisation › Poids depuis Santé).</p>}
+      {last && <p><b class="big-num">{fmtKg(last.v)} kg</b>{first && first !== last && <small class="muted"> {last.v - first.v > 0 ? '+' : ''}{fmtKg(Math.round((last.v - first.v) * 10) / 10)} kg sur la période</small>}</p>}
+      {series.length > 0 && <><Chips items={PERIODS} value={period} onChange={setPeriod} /><LineChart points={series.filter(p => p.t >= since)} fmt={fmtKg} unit="kg" /></>}
+      {withWeight.slice(0, 8).map(e => (
         <button class="hist-line meas-line" onClick={() => setEdit(e)}>
-          <span class="muted">{dateFr(e.date)}</span>
-          <span>{MEASURES.filter(([k]) => e.values?.[k] != null).map(([k, l, u]) => `${l} ${fmtKg(e.values[k])} ${u}`).join(' · ')}</span>
-          <span />
+          <span class="muted">{dateFr(e.date)}</span><span>{fmtKg(e.values.poids)} kg{e.src === 'sante' ? ' · Santé' : ''}</span><span />
         </button>
       ))}
-      {edit && <MeasureForm entry={edit} onClose={() => setEdit(null)} />}
+      {others.length > 0 && <p class="muted small">Tes autres mensurations ({others.length} relevé{others.length > 1 ? 's' : ''}) sont conservées mais masquées. <button class="link" onClick={exportOld}>Les exporter (CSV)</button></p>}
+      {edit && <WeightForm entry={edit} onClose={() => setEdit(null)} />}
     </section>
   );
 }
 
-function MeasureForm({ entry, onClose }) {
+function WeightForm({ entry, onClose }) {
   const [day, setDay] = useState(toDay(entry.date || Date.now()));
-  const [raw, setRaw] = useState(() => Object.fromEntries(MEASURES.map(([k]) => [k, entry.values?.[k] != null ? fmtKg(entry.values[k]) : ''])));
+  const [raw, setRaw] = useState(entry.values?.poids != null ? fmtKg(entry.values.poids) : '');
+  const rest = { ...entry.values }; delete rest.poids;
   const ok = async () => {
-    const { values, bad } = cleanMeasures(raw);
-    if (bad.length) return toast('Valeur impossible : ' + bad.join(', '));
-    if (!Object.keys(values).length) return toast('Remplis au moins une mesure.');
-    await save('measures', { ...entry, id: entry.id || uid(), date: fromDay(day), values });
+    const { values, bad } = cleanMeasures({ poids: raw });
+    if (bad.length || values.poids == null) return toast('Poids invalide.');
+    await save('measures', { ...entry, id: entry.id || uid(), date: fromDay(day), values: { ...entry.values, poids: values.poids } });
+    onClose();
+  };
+  const del = async () => {
+    if (!confirm('Supprimer cette pesée ?')) return;
+    // Un ancien relevé avec d'autres mesures les garde : seul le poids est retiré.
+    Object.keys(rest).length ? await save('measures', { ...entry, values: rest }) : await remove('measures', entry);
     onClose();
   };
   return (
-    <Sheet title={entry.id ? 'Modifier la mesure' : 'Nouvelle mesure'} onClose={onClose} full>
+    <Sheet title={entry.id ? 'Modifier la pesée' : 'Nouvelle pesée'} onClose={onClose}>
       <label>Date<input type="date" value={day} max={toDay(Date.now())} onChange={e => e.target.value && setDay(e.target.value)} /></label>
-      <div class="row2">
-        {MEASURES.map(([k, label, unit]) => (
-          <label>{label} ({unit})<input inputmode="decimal" value={raw[k]} onInput={e => setRaw({ ...raw, [k]: e.target.value })} /></label>
-        ))}
-      </div>
-      <p class="muted small">Remplis seulement ce que tu as mesuré. Les tours se prennent au même endroit, de préférence le matin.</p>
+      <label>Poids (kg)<input inputmode="decimal" value={raw} onInput={e => setRaw(e.target.value)} /></label>
       <button class="btn wide" onClick={ok}>Enregistrer</button>
-      {entry.id && <button class="btn ghost danger wide" onClick={async () => { if (confirm('Supprimer cette mesure ?')) { await remove('measures', entry); onClose(); } }}>Supprimer</button>}
+      {entry.id && <button class="btn ghost danger wide" onClick={del}>Supprimer</button>}
     </Sheet>
   );
 }

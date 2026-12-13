@@ -99,7 +99,15 @@ test('clés API : lecture seule, format Dashboard, révocables, empreinte seulem
   assert.ok(!JSON.stringify(env.DB.sql.prepare('SELECT * FROM keys').all()).includes(k.data.key), 'la clé n’est pas stockée en clair');
   const d = await call('GET', '/v1/api/workouts', { token: k.data.key });
   assert.equal(d.data.count, 1);
-  assert.deepEqual(d.data.workouts[0].exercises[0].sets, [{ kg: 100, reps: 5, sec: null, m: null, type: 'n', rpe: 8 }]);
+  assert.deepEqual(d.data.workouts[0].exercises[0].sets, [{ kg: 100, reps: 5, sec: null, m: null, type: 'n', type_label: 'normale', rpe: 8, e1rm: 116.7, record: false }]);
+  const ex0 = d.data.workouts[0].exercises[0];
+  assert.deepEqual([ex0.equipment, ex0.type, ex0.kg_meaning, ex0.volume_kg, ex0.best_e1rm], ['Barre', 'kg', 'charge totale', 500, 116.7]);
+  assert.deepEqual(d.data.workouts[0].totals, { exercises: 1, sets: 1, reps: 5, volume_kg: 500 });
+  assert.equal(d.data.workouts[0].duration_min, 60);
+  const g = (await call('GET', '/v1/api/guide', { token: k.data.key })).data;
+  assert.equal(g.data.workouts, 1); assert.ok(g.endpoints['GET /v1/api/exercises']); assert.equal(g.glossary.set_types.f, 'jusqu’à l’échec');
+  const ex = (await call('GET', '/v1/api/exercises', { token: k.data.key })).data.exercises;
+  assert.deepEqual(ex.map(e => [e.exId, e.sessions, e.best_e1rm]), [['squat', 1, 116.7]]);
   assert.equal(d.data.workouts[0].start, '2026-11-02T17:00:00.000Z');
   assert.equal(d.data.workouts[0].exercises[0].muscle, 'Quadriceps');
   // La clé ne peut pas écrire ni lire la synchro.
@@ -141,6 +149,7 @@ test('poids depuis Santé : clé dédiée, écriture seule, une pesée par jour'
   assert.equal((await call('POST', '/v1/api/weight', { token: A, body: { kg: 70 } })).status, 401);
   const m = await call('GET', '/v1/api/measures', { token: read });
   assert.deepEqual(m.data.measures.map(x => x.values.poids), [72.1]);
+  assert.equal(m.data.measures[0].source, 'sante'); assert.equal(m.data.units.poids, 'kg');
   const pulled = await call('POST', '/v1/sync', { token: A, body: { cursor: 0 } });
   assert.ok(pulled.data.rows.some(x => x.t === 'measures' && x.row.values.poids === 72.1), 'le téléphone reçoit la pesée');
 });

@@ -1,11 +1,11 @@
 // Fonte — serveur de synchro (Cloudflare Worker + D1). Une seule personne par serveur, pas de compte :
 // le premier appareil initialise, les suivants s'associent par un code à usage unique.
 // Deux sortes d'accès : jeton d'appareil (lecture/écriture, synchro) et clé API (lecture seule, Dashboard).
-import { LIBRARY, MUSCLES } from '../../app/src/exercises.js';
+import { LIBRARY, MUSCLES, EQUIPMENT, TYPES } from '../../app/src/exercises.js';
 
 const TABLES = ['workouts', 'routines', 'folders', 'exercises', 'measures', 'tests', 'profile', 'attempts', 'runs', 'programs']; // jamais de photos ; tests, profil, défis, courses et programme jamais lus par l'API Dashboard
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
-const MAX_BODY = 3_000_000, MAX_ROWS = 300, MAX_ROW = 200_000, PULL = 300;
+const MAX_BODY = 3_000_000, MAX_ROWS = 300, MAX_ROW = 1_000_000, PULL = 300; // un programme complet dépasse 200 Ko
 const LIB = Object.fromEntries(LIBRARY.map(e => [e.id, e]));
 
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
@@ -74,24 +74,88 @@ async function sync(env, b, now) {
 }
 
 // Format lu par le Dashboard (le même que son ancienne route /api/hevy).
+// --- API Dashboard : réponses auto-décrites (libellés, unités), pour qu'un autre outil comprenne sans lire le code. ---
+const SET_TYPES = { n: 'normale', d: 'dégressive', f: 'jusqu’à l’échec' };
+const KG_MEANING = { kg: 'charge totale', pdc: 'lest ajouté au poids du corps', assist: 'assistance retirée (contrepoids)', duree: 'non utilisé', cardio: 'non utilisé' };
+const MEASURE_UNITS = { poids: 'kg', gras: '%', cou: 'cm', epaules: 'cm', poitrine: 'cm', bras: 'cm', taille: 'cm', hanches: 'cm', cuisse: 'cm', mollet: 'cm' };
+const iso = t => (Number.isFinite(t) ? new Date(t).toISOString() : null);
+const r1 = x => Math.round(x * 10) / 10;
+const e1rm = (kg, reps) => (kg > 0 && reps > 0 && reps <= 12 ? (reps === 1 ? kg : kg * (1 + reps / 30)) : 0);
+const rowsOf = async (env, tbl, order = '') => (await env.DB.prepare(`SELECT data FROM rows WHERE tbl = ? AND deleted = 0 ${order}`).bind(tbl).all()).results.map(r => JSON.parse(r.data));
+const exDefs = async env => { const custom = Object.fromEntries((await rowsOf(env, 'exercises')).map(e => [e.id, e])); return id => ({ ...LIB[id], ...custom[id] }); };
+const exInfo = (def, e) => ({
+  title: def.name || e?.name || e?.exId, muscle: MUSCLES[def.muscle]?.label || '',
+  secondary: (def.secondary || []).map(m => MUSCLES[m]?.label).filter(Boolean),
+  equipment: EQUIPMENT[def.equipment] || '', type: def.type || 'kg', type_label: TYPES[def.type || 'kg'] || '',
+  kg_meaning: KG_MEANING[def.type || 'kg'], custom: !!def.custom
+});
+
 async function dashboardWorkouts(env, limitN) {
   const n = Math.min(Math.max(parseInt(limitN) || 40, 1), 500);
   const count = (await env.DB.prepare("SELECT COUNT(*) AS c FROM rows WHERE tbl = 'workouts' AND deleted = 0").first()).c;
   const { results } = await env.DB.prepare("SELECT data FROM rows WHERE tbl = 'workouts' AND deleted = 0 ORDER BY json_extract(data, '$.start') DESC LIMIT ?").bind(n).all();
-  const custom = Object.fromEntries((await env.DB.prepare("SELECT data FROM rows WHERE tbl = 'exercises' AND deleted = 0").all()).results.map(r => { const e = JSON.parse(r.data); return [e.id, e]; }));
-  const iso = t => (Number.isFinite(t) ? new Date(t).toISOString() : null);
+  const def = await exDefs(env);
   return {
-    count,
-    workouts: results.map(r => JSON.parse(r.data)).map(w => ({
-      id: w.id, title: w.name, start: iso(w.start), end: iso(w.end),
-      exercises: (w.exercises || []).map(e => {
-        const def = { ...LIB[e.exId], ...custom[e.exId] };
-        return {
-          title: def.name || e.name || e.exId, exId: e.exId, muscle: MUSCLES[def.muscle]?.label || '',
-          sets: (e.sets || []).filter(s => s.done !== false && s.type !== 'w').map(s => ({ kg: s.kg ?? null, reps: s.reps ?? null, sec: s.sec ?? null, m: s.m ?? null, type: s.type, rpe: s.rpe ?? null }))
-        };
-      })
-    }))
+    about: 'Séances terminées, la plus récente d’abord. Échauffements exclus. Détail des champs : GET /v1/api/guide.',
+    count, returned: results.length,
+    workouts: results.map(r => JSON.parse(r.data)).map(w => {
+      const exercises = (w.exercises || []).map(e => {
+        const d = def(e.exId), sets = (e.sets || []).filter(s => s.done !== false && s.type !== 'w').map(s => ({
+          kg: s.kg ?? null, reps: s.reps ?? null, sec: s.sec ?? null, m: s.m ?? null, type: s.type || 'n', type_label: SET_TYPES[s.type || 'n'] || '',
+          rpe: s.rpe ?? null, e1rm: (d.type || 'kg') !== 'assist' && e1rm(s.kg, s.reps) ? r1(e1rm(s.kg, s.reps)) : null, record: Array.isArray(s.pr) && s.pr.length > 0
+        }));
+        return { exId: e.exId, ...exInfo(d, e), note: e.note || '', sets,
+          best_e1rm: Math.max(0, ...sets.map(s => s.e1rm || 0)) || null,
+          volume_kg: (d.type || 'kg') === 'kg' ? r1(sets.reduce((a, s) => a + (s.kg || 0) * (s.reps || 0), 0)) : null };
+      });
+      const dur = w.end && w.start ? Math.round((w.end - w.start - (w.pausedMs || 0)) / 60000) : null;
+      return {
+        id: w.id, title: w.name, start: iso(w.start), end: iso(w.end), duration_min: dur, note: w.note || '', from_program: !!w.prog,
+        totals: { exercises: exercises.length, sets: exercises.reduce((a, e) => a + e.sets.length, 0), reps: exercises.reduce((a, e) => a + e.sets.reduce((b, s) => b + (s.reps || 0), 0), 0), volume_kg: r1(exercises.reduce((a, e) => a + (e.volume_kg || 0), 0)) },
+        exercises
+      };
+    })
+  };
+}
+
+// Catalogue des exercices déjà faits (ou créés) : nom, muscles, matériel, type, nombre de séances, meilleur 1RM estimé.
+async function dashboardExercises(env) {
+  const def = await exDefs(env), ws = await rowsOf(env, 'workouts'), stat = {};
+  for (const w of ws) for (const e of w.exercises || []) {
+    const s = (stat[e.exId] ||= { exId: e.exId, sessions: 0, last: 0, best: 0 });
+    s.sessions++; s.last = Math.max(s.last, w.start || 0);
+    for (const x of e.sets || []) if (x.done !== false && x.type !== 'w') s.best = Math.max(s.best, e1rm(x.kg, x.reps));
+  }
+  for (const c of await rowsOf(env, 'exercises')) stat[c.id] ||= { exId: c.id, sessions: 0, last: 0, best: 0 };
+  return {
+    about: 'Exercices faits ou créés. exId est stable : clé à utiliser pour relier à la table LIFTS du Dashboard.',
+    exercises: Object.values(stat).sort((a, b) => b.sessions - a.sessions).map(s => ({ exId: s.exId, ...exInfo(def(s.exId)), sessions: s.sessions, last_done: iso(s.last || NaN), best_e1rm: s.best ? r1(s.best) : null }))
+  };
+}
+
+async function dashboardGuide(env) {
+  const c = tbl => env.DB.prepare('SELECT COUNT(*) AS c, MAX(updated_at) AS t FROM rows WHERE tbl = ? AND deleted = 0').bind(tbl).first();
+  const [w, m, x] = await Promise.all([c('workouts'), c('measures'), c('exercises')]);
+  return {
+    app: 'Stratos (ex-Fonte), appli de musculation', api_version: 2, language: 'fr', dates: 'ISO 8601 en UTC', weights: 'kg',
+    data: { workouts: w.c, measures: m.c, custom_exercises: x.c, last_change: iso(Math.max(w.t || 0, m.t || 0, x.t || 0) || NaN) },
+    endpoints: {
+      'GET /v1/api/guide': 'Cette description.',
+      'GET /v1/api/workouts?limit=40': 'Séances terminées (1 à 500), la plus récente d’abord, avec totaux par séance et par exercice.',
+      'GET /v1/api/exercises': 'Exercices faits ou créés, nombre de séances, dernière fois, meilleur 1RM estimé.',
+      'GET /v1/api/measures': 'Pesées et mensurations, de la plus ancienne à la plus récente, avec unités.',
+      'GET /v1/api/ping': 'Vérifie la clé.'
+    },
+    fields: {
+      'set.kg': 'kg ; sens selon exercise.kg_meaning (charge totale, lest ajouté, ou assistance retirée)',
+      'set.reps': 'répétitions', 'set.sec': 'durée en secondes (exercices de durée, gainage, figures)', 'set.m': 'distance en mètres (cardio)',
+      'set.rpe': 'effort perçu de 6 à 10 (10 = aucune répétition en réserve), null si non noté',
+      'set.e1rm': '1RM estimé en kg (formule d’Epley, séries de 12 reps au plus)', 'set.record': 'true si la série a battu un record',
+      'exercise.volume_kg': 'somme kg × reps (exercices à charge seulement)', 'workout.duration_min': 'durée sans les pauses',
+      'workout.from_program': 'true si la séance vient du programme (le programme lui-même n’est pas exposé)'
+    },
+    glossary: { set_types: SET_TYPES, exercise_types: TYPES, kg_meaning: KG_MEANING, equipment: EQUIPMENT, muscles: Object.fromEntries(Object.entries(MUSCLES).map(([k, v]) => [k, v.label])), measure_units: MEASURE_UNITS },
+    private: 'Jamais exposés : photos, programme, profil, max, tests de niveau, défis, courses.'
   };
 }
 
@@ -154,11 +218,14 @@ async function route(req, env, now) {
     }
     if (key.scope !== 'read') fail(403, 'Clé réservée à l’envoi du poids.');
     if (M !== 'GET') fail(405, 'Lecture seule.');
-    if (p === '/v1/api/ping') return { ok: true };
+    if (p === '/v1/api/ping') return { ok: true, about: 'Clé valide. Description complète : GET /v1/api/guide.' };
+    if (p === '/v1/api/guide' || p === '/v1/api/') return dashboardGuide(env);
     if (p === '/v1/api/workouts') return dashboardWorkouts(env, url.searchParams.get('limit'));
+    if (p === '/v1/api/exercises') return dashboardExercises(env);
     if (p === '/v1/api/measures') {
-      const { results } = await DB.prepare("SELECT data FROM rows WHERE tbl = 'measures' AND deleted = 0 ORDER BY json_extract(data, '$.date')").all();
-      return { measures: results.map(r => { const m = JSON.parse(r.data); return { date: new Date(m.date).toISOString(), values: m.values }; }) };
+      const ms = await rowsOf(env, 'measures', "ORDER BY json_extract(data, '$.date')");
+      return { about: 'Pesées et mensurations, de la plus ancienne à la plus récente. source : sante (Raccourci iPhone) ou appli.', units: MEASURE_UNITS,
+        measures: ms.map(m => ({ date: iso(m.date), values: m.values, source: m.src === 'sante' ? 'sante' : 'appli' })) };
     }
     fail(404, 'Adresse inconnue.');
   }

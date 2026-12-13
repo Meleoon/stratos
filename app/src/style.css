@@ -3,7 +3,7 @@
   --text: #eeebe6; --muted: #8e939b; --accent: #ff6a2b; --accent-ink: #1a0d06;
   --ok: #34c47c; --warm: #f2b53c; --drop: #9a86ff; --fail: #ff5468;
   --r: 14px; --tab-h: 58px; --pad: 16px;
-  --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px); --top: calc(var(--safe-t) + 14px); /* zone morte en haut */
   --accent2: color-mix(in srgb, var(--accent) 45%, var(--surface2));
   --font: system-ui, -apple-system, 'Segoe UI', sans-serif; --font-h: var(--font); --h-tt: none; --h-ls: -.01em;
   --rb: 12px; --bw: 1px; --shadow: none; --btn-shadow: none; --card-bg: var(--surface); --body-bg: var(--bg);
@@ -13,7 +13,7 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--body-bg); background-attachment: fixed; color: var(--text); font: 17px/1.45 var(--font); overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
 /* Bandeau sous la barre d'état iOS (mode plein écran « black-translucent ») : le contenu ne passe plus sous l'heure. */
-body::before { content: ''; position: fixed; inset: 0 0 auto 0; height: var(--safe-t); background: var(--bg); z-index: 35; }
+body::before { content: ''; position: fixed; inset: 0 0 auto 0; height: calc(var(--safe-t) + 14px); background: var(--bg); z-index: 35; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 button:not(:disabled):active { transform: scale(.97); transition: transform .08s; }
@@ -25,7 +25,7 @@ h3 { font-size: 1.05rem; margin: .2em 0; }
 .muted { color: var(--muted); } .small { font-size: .85rem; } .center { text-align: center; }
 .warn { color: var(--warm); }
 
-.main { padding: calc(var(--safe-t) + 20px) calc(var(--pad) + env(safe-area-inset-right, 0px)) calc(var(--tab-h) + var(--safe-b) + 28px) calc(var(--pad) + env(safe-area-inset-left, 0px)); max-width: 640px; margin: 0 auto; }
+.main { padding: calc(var(--top) + 22px) calc(var(--pad) + env(safe-area-inset-right, 0px)) calc(var(--tab-h) + var(--safe-b) + 28px) calc(var(--pad) + env(safe-area-inset-left, 0px)); max-width: 640px; margin: 0 auto; }
 .page > * + * { margin-top: 16px; }
 
 /* Barre d'onglets */
@@ -81,7 +81,7 @@ button.card:active { transform: scale(.985); }
 .rx-row input, .rx-row select { min-height: 42px; padding: 8px; text-align: center; }
 
 /* Bibliothèque */
-.filters { position: sticky; top: var(--safe-t); z-index: 2; background: var(--bg); padding: 4px 0 8px; display: grid; gap: 8px; }
+.filters { position: sticky; top: var(--top); z-index: 2; background: var(--bg); padding: 4px 0 8px; display: grid; gap: 8px; }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .count { color: var(--muted); font-size: .8rem; margin: 8px 2px; }
 .ex-row { display: flex; align-items: center; gap: 12px; width: 100%; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 10px 2px; text-align: left; min-height: 58px; }
@@ -99,7 +99,7 @@ button.card:active { transform: scale(.985); }
 .note-txt { white-space: pre-wrap; background: var(--surface2); padding: 10px; border-radius: 10px; }
 
 /* Séance en cours */
-.wk-head { position: sticky; top: 0; z-index: 36; background: var(--bg); margin: calc(-8px - var(--safe-t)) calc(-1 * var(--pad)) 8px; padding: calc(var(--safe-t) + 8px) var(--pad) 8px; border-bottom: 1px solid var(--line); }
+.wk-head { position: sticky; top: 0; z-index: 36; background: var(--bg); margin: calc(-22px - var(--top)) calc(-1 * var(--pad)) 8px; padding: calc(var(--top) + 8px) var(--pad) 8px; border-bottom: 1px solid var(--line); }
 .wk-name { background: none; border: 0; padding: 4px 0; font-size: 1.3rem; font-weight: 700; min-height: 0; }
 .wk-bar { display: flex; align-items: center; gap: 8px; }
 .wk-bar .muted { flex: 1; }
@@ -170,7 +170,7 @@ button.card:active { transform: scale(.985); }
 .plates { display: flex; align-items: center; gap: 4px; min-height: 120px; padding: 8px 0; }
 .plate { height: var(--h); min-width: 26px; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); border-radius: 5px; font-size: .75rem; font-weight: 700; writing-mode: vertical-rl; }
 
-.toasts { position: fixed; top: calc(var(--safe-t) + 10px); left: 0; right: 0; z-index: 60; display: grid; justify-items: center; gap: 6px; pointer-events: none; }
+.toasts { position: fixed; top: calc(var(--top) + 6px); left: 0; right: 0; z-index: 60; display: grid; justify-items: center; gap: 6px; pointer-events: none; }
 .toast { background: var(--surface2); border: 1px solid var(--accent); padding: 10px 16px; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.5); max-width: 90%; animation: up .2s; }
 
 @media (min-width: 420px) { .set-row { grid-template-columns: 44px 84px repeat(var(--cols), 1fr) 54px; } }
@@ -194,7 +194,7 @@ button.card:active { transform: scale(.985); }
 .link-h3 { background: none; border: 0; padding: 0; font-size: 1.05rem; font-weight: 700; text-align: left; color: var(--text); text-decoration: underline dotted var(--muted); text-underline-offset: 4px; }
 
 /* Bannière de record */
-.pr-banner { position: fixed; top: calc(var(--safe-t) + 10px); left: 10px; right: 10px; z-index: 55; display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 0; border-radius: 18px; text-align: left; color: #1f1500; background: linear-gradient(135deg, #ffd166, #ff9f1c); box-shadow: 0 12px 40px rgba(255,159,28,.45); animation: pop .45s cubic-bezier(.2,1.4,.4,1); }
+.pr-banner { position: fixed; top: calc(var(--top) + 6px); left: 10px; right: 10px; z-index: 55; display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 0; border-radius: 18px; text-align: left; color: #1f1500; background: linear-gradient(135deg, #ffd166, #ff9f1c); box-shadow: 0 12px 40px rgba(255,159,28,.45); animation: pop .45s cubic-bezier(.2,1.4,.4,1); }
 .pr-banner > span { display: flex; flex-direction: column; } .pr-banner b { font-size: 1.15rem; } .pr-banner small { opacity: .8; }
 @keyframes pop { from { transform: translateY(-30px) scale(.9); opacity: 0; } }
 

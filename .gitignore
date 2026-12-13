@@ -6,3 +6,11 @@ dist/
 .wrangler/
 .claude/settings.local.json
 __pycache__/
+
+# Fichiers perso (programme PDF, vidéos) : jamais dans ce dépôt public
+prive/
+*.pdf
+*.mp4
+*.mov
+*.mkv
+*.webm

@@ -199,7 +199,7 @@ const BASE = [
 
 export const LIBRARY = [...BASE, ...MORE];
 
-const norm = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+export const norm = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 export function search(list, q, muscle, equipment) {
   const words = norm(q).split(/\s+/).filter(Boolean);

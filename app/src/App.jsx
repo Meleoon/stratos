@@ -7,11 +7,13 @@ import { History, WorkoutDetail } from './screens/History.jsx';
 import { ExerciseList } from './screens/Exercises.jsx';
 import { Settings } from './screens/Settings.jsx';
 import { Progress } from './screens/Progress.jsx';
+import { Program } from './screens/Program.jsx';
 import { ImportSheet } from './screens/Share.jsx';
 import { codeFrom } from './share.js';
 import { autoSync } from './sync.js';
 
-const TABS = [['seance', 'Séance', 'barbell'], ['historique', 'Historique', 'clock'], ['progres', 'Progrès', 'chart'], ['exercices', 'Exercices', 'list'], ['reglages', 'Réglages', 'gear']];
+// Réglages : ouverts depuis l'icône de l'écran Séance (5 onglets au plus sur un téléphone).
+const TABS = [['seance', 'Séance', 'barbell'], ['programme', 'Programme', 'calendar'], ['historique', 'Historique', 'clock'], ['progres', 'Progrès', 'chart'], ['exercices', 'Exercices', 'list']];
 
 export function App() {
   const [tab, setTab] = useState('seance');
@@ -44,11 +46,12 @@ export function App() {
   return (
     <>
       <main class={'main' + (active && tab === 'seance' ? ' in-workout' : '')}>
-        {tab === 'seance' && (active ? <Workout w={active} update={update} onFinished={finished} /> : <Routines onStart={start} />)}
+        {tab === 'seance' && (active ? <Workout w={active} update={update} onFinished={finished} /> : <Routines onStart={start} onSettings={() => setTab('reglages')} />)}
+        {tab === 'programme' && <Program onStart={start} />}
         {tab === 'historique' && <History onStart={start} />}
         {tab === 'exercices' && <div class="page"><h2>Exercices</h2><ExerciseList /></div>}
         {tab === 'progres' && <Progress onStart={start} />}
-        {tab === 'reglages' && <Settings />}
+        {tab === 'reglages' && <Settings onBack={() => setTab('seance')} />}
       </main>
       <nav class="tabs">
         {TABS.map(([id, label, icon]) => (

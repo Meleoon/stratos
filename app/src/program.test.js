@@ -1,0 +1,85 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { validateProgram, parseProgram, progressOf, sessionsOf, toRoutine, setText, exportProgram } from './program.js';
+import { LIBRARY } from './exercises.js';
+
+const wrap = program => ({ app: 'stratos', kind: 'programme', v: 1, program });
+const sess = (name, ...ex) => ({ name, exercises: ex });
+const sample = () => wrap({
+  name: 'Force 12 semaines',
+  phases: [{ name: 'Accumulation', from: 1, to: 2 }],
+  blocks: [
+    { name: 'Bloc 1', weeks: [
+      { sessions: [sess('A', { exId: 'squat', sets: [{ cat: 'lourd', reps: [4, 6], kg: 100, rpe: 8 }, { reps: 5, pct: 80 }] }), sess('B', { name: 'Développé couché (barre)', sets: [{ reps: 8 }] })] },
+      { sessions: [sess('C', { name: 'Mouvement Inventé', sets: [{ sec: [20, 30] }] })] }
+    ] }
+  ]
+});
+
+test('programme : import valide, exercices reconnus ou signalés', () => {
+  const { program: p, warnings } = validateProgram(sample(), LIBRARY);
+  assert.equal(p.name, 'Force 12 semaines');
+  assert.equal(p.blocks[0].weeks.length, 2);
+  const sq = p.blocks[0].weeks[0].sessions[0].exercises[0];
+  assert.equal(sq.exId, 'squat');
+  assert.deepEqual(sq.sets[0], { type: 'n', cat: 'lourd', reps: 4, repsMax: 6, sec: null, secMax: null, kg: 100, pct: null, rpe: 8 });
+  assert.equal(p.blocks[0].weeks[0].sessions[1].exercises[0].exId, 'bench-bb'); // trouvé par son nom
+  const inv = p.blocks[0].weeks[1].sessions[0].exercises[0];
+  assert.equal(inv.exId, null);
+  assert.equal(inv.name, 'Mouvement Inventé');
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /Mouvement Inventé/);
+  assert.equal(setText(sq.sets[0]), '4–6 reps × 100 kg @ RPE 8 · Lourd');
+  assert.equal(setText(sq.sets[1]), '5 reps × 80 %');
+  // aller-retour JSON
+  assert.equal(parseProgram(exportProgram(p), LIBRARY).program.name, p.name);
+});
+
+test('programme : fichiers piégés refusés', () => {
+  const bad = [
+    null, {}, { app: 'fonte', kind: 'programme', v: 1, program: {} },
+    wrap({ name: 'x', blocks: [] }),
+    wrap({ name: 'x', blocks: 'abc' }),
+    wrap({ name: 'x', blocks: [{ weeks: [{ sessions: [sess('A', { exId: 'squat', sets: [{ kg: 1e9 }] })] }] }] }),
+    wrap({ name: 'x', blocks: [{ weeks: [{ sessions: [sess('A', { exId: 'squat', sets: [{ rpe: 11 }] })] }] }] }),
+    wrap({ name: 'x', blocks: [{ weeks: [{ sessions: [sess('A', { exId: 'squat', sets: [{ reps: [8, 4] }] })] }] }] }),
+    wrap({ name: 'x', blocks: [{ weeks: [{ sessions: [sess('A', { exId: 'squat', sets: [{ type: 'z' }] })] }] }] }),
+    wrap({ name: 'x', blocks: Array(31).fill({ weeks: [] }) }),
+    wrap({ name: 'x', phases: [{ name: 'P', from: 1, to: 9 }], blocks: [{ weeks: [{ sessions: [] }] }] }),
+    wrap({ name: 'x', blocks: [{ weeks: [{ sessions: [sess('A', {})] }] }] })
+  ];
+  for (const d of bad) assert.throws(() => validateProgram(d, LIBRARY), Error, JSON.stringify(d)?.slice(0, 80));
+  assert.throws(() => parseProgram('{', LIBRARY), /illisible/);
+  // champs inattendus ignorés, textes nettoyés, nouveaux id
+  const { program: p } = validateProgram(wrap({ name: ' <b>x</b>‮ ', __proto__: { evil: 1 }, blocks: [{ name: 'B', evil: 2, weeks: [{ sessions: [sess('A', { exId: 'squat', sets: [{ reps: 5 }] })] }] }] }), LIBRARY);
+  assert.equal(p.name, '<b>x</b>');
+  assert.equal(p.blocks[0].evil, undefined);
+  assert.match(p.id, /^[0-9a-f-]{36}$/);
+});
+
+test('avancement par séquence : fait, passé, prochaine séance, rappel', () => {
+  const { program: p } = validateProgram(sample(), LIBRARY);
+  const [a, b, c] = sessionsOf(p).map(x => x.session);
+  let pr = progressOf(p, []);
+  assert.equal(pr.next.session, a);
+  assert.equal(pr.total, 3);
+  const D = 1e12;
+  const ws = [{ start: D, prog: { programId: p.id, sessionId: a.id } }, { start: D, prog: { programId: 'autre', sessionId: b.id } }];
+  pr = progressOf({ ...p, skipped: [] }, ws, D + 864e5);
+  assert.equal(pr.next.session, b);
+  assert.equal(pr.state(a.id), 'done');
+  assert.equal(pr.late, false);
+  assert.equal(progressOf(p, ws, D + 10 * 864e5).late, true); // semaine 1 commencée il y a 10 jours
+  pr = progressOf({ ...p, skipped: [b.id] }, ws, D);
+  assert.equal(pr.next.session, c);
+  assert.deepEqual(pr.blocks[0], { total: 3, done: 1, skipped: 1 });
+  assert.equal(progressOf({ ...p, skipped: [b.id, c.id] }, ws).next, null);
+});
+
+test('séance du programme → séance préchargée', () => {
+  const { program: p } = validateProgram(sample(), LIBRARY);
+  const r = toRoutine(p, p.blocks[0].weeks[0].sessions[0]);
+  assert.deepEqual(r.prog, { programId: p.id, sessionId: p.blocks[0].weeks[0].sessions[0].id });
+  assert.deepEqual(r.exercises[0].sets[0], { type: 'n', kg: 100, reps: 6, sec: null, rpe: 8 });
+  assert.equal(toRoutine(p, p.blocks[0].weeks[1].sessions[0]).exercises.length, 0); // exercice inconnu non encore créé
+});

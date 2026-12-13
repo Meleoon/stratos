@@ -18,8 +18,10 @@ db.version(2).stores({ photos: 'id, date, pose' });
 db.version(3).stores({ tests: 'id, date, test, updatedAt', profile: 'id, updatedAt' });
 // Défis (tentatives, avec l'instant de chaque répétition pour le fantôme) et courses (temps + distance, jamais de coordonnées GPS).
 db.version(4).stores({ attempts: 'id, ch, date, updatedAt', runs: 'id, date, updatedAt' });
+// Programme importé (données perso : jamais embarqué dans l'appli publique).
+db.version(5).stores({ programs: 'id, updatedAt' });
 
-export const SYNCED = ['workouts', 'routines', 'folders', 'exercises', 'measures', 'tests', 'profile', 'attempts', 'runs'];
+export const SYNCED = ['workouts', 'routines', 'folders', 'exercises', 'measures', 'tests', 'profile', 'attempts', 'runs', 'programs'];
 export const uid = () => crypto.randomUUID();
 export const save = (table, obj) => db[table].put({ ...obj, updatedAt: Date.now() });
 export const remove = (table, obj) => save(table, { ...obj, deleted: true });

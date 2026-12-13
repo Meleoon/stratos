@@ -1,3 +1,4 @@
+import { Fragment } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { finishedWorkouts, save, uid, useExercises, useSettings } from '../db.js';
 import { bests, newRecords, plates, warmup, fmtKg, fmtSec, fmtDur, workoutStats } from '../calc.js';
@@ -27,22 +28,24 @@ const isW = s => s.type === 'w';
 const matchPrev = (prev, sets, si) => prev.filter(p => isW(p) === isW(sets[si]))[sets.slice(0, si).filter(x => isW(x) === isW(sets[si])).length];
 
 // Exercice de séance : autant de séries que la dernière fois (ou que la routine), valeurs en indication.
-export function newExercise(exId, ws, settings, rx) {
+// rx.fromProgram : les cibles du programme passent avant la dernière séance.
+export function newExercise(exId, ws, settings, rx, fromProgram) {
   const last = ws.find(w => w.exercises.some(e => e.exId === exId))?.exercises.find(e => e.exId === exId);
   const prev = last?.sets || [], tg = rx?.sets || [];
   const n = Math.max(rx ? tg.length : prev.length, 1);
   return {
-    key: uid(), exId, rest: rx?.rest ?? last?.rest ?? settings.rest, ss: rx?.ss ?? null, note: '',
-    sets: Array.from({ length: n }, (_, i) => ({ key: uid(), type: (tg[i] || prev[i])?.type || 'n', done: false, t: target(prev[i] || tg[i]) }))
+    key: uid(), exId, rest: rx?.rest ?? last?.rest ?? settings.rest, ss: rx?.ss ?? null, note: rx?.note || '',
+    showRpe: tg.some(s => s.rpe != null) || undefined,
+    sets: Array.from({ length: n }, (_, i) => ({ key: uid(), type: (tg[i] || prev[i])?.type || 'n', done: false, t: fromProgram ? { ...target(tg[i] || prev[i]), rpe: tg[i]?.rpe } : target(prev[i] || tg[i]) }))
   };
 }
 
 export async function makeWorkout(routine, settings) {
   const ws = await finishedWorkouts();
   return {
-    id: uid(), name: routine?.name || 'Séance libre', routineId: routine?.id || null,
+    id: uid(), name: routine?.name || 'Séance libre', routineId: routine?.id || null, prog: routine?.prog || null,
     start: Date.now(), pausedMs: 0, pausedAt: null, note: '', restEnd: null,
-    exercises: (routine?.exercises || []).map(rx => newExercise(rx.exId, ws, settings, rx))
+    exercises: (routine?.exercises || []).map(rx => newExercise(rx.exId, ws, settings, rx, routine.fromProgram))
   };
 }
 
@@ -112,6 +115,7 @@ export function Workout({ w, update, onFinished }) {
   const [platesKg, setPlatesKg] = useState(null);
   const [flash, setFlash] = useState(false);
   const [prBanner, setPrBanner] = useState(null);
+  const [rpeAsk, setRpeAsk] = useState(null); // série qui vient d'être validée : RPE en un appui
 
   useEffect(() => { finishedWorkouts().then(setWs); }, []);
 
@@ -140,6 +144,7 @@ export function Workout({ w, update, onFinished }) {
     for (const k of ['kg', 'reps', 'sec', 'm']) if (s[k] == null && s.t?.[k] != null) s[k] = s.t[k];
     if (type === 'duree' || type === 'cardio' ? !s.sec : !s.reps) { update(c); return toast(type === 'duree' || type === 'cardio' ? 'Indique la durée.' : 'Indique les répétitions.'); }
     s.done = true;
+    setRpeAsk(ex.showRpe && s.rpe == null ? s.key : null);
     const b = bests(hist.filter(x => x.id !== w.id), ex.exId);
     for (const e2 of c.exercises) if (e2.exId === ex.exId) for (const s2 of e2.sets) if (s2 !== s && s2.done) newRecords(s2, b, type);
     s.pr = newRecords(s, b, type);
@@ -173,7 +178,7 @@ export function Workout({ w, update, onFinished }) {
     if (undone && !confirm(`${undone} série${undone > 1 ? 's' : ''} non validée${undone > 1 ? 's' : ''} ser${undone > 1 ? 'ont' : 'a'} ignorée${undone > 1 ? 's' : ''}. Terminer ?`)) return;
     const end = Date.now();
     const rec = {
-      id: w.id, name: w.name.trim() || 'Séance', routineId: w.routineId, start: w.start, end,
+      id: w.id, name: w.name.trim() || 'Séance', routineId: w.routineId, prog: w.prog || null, start: w.start, end,
       pausedMs: w.pausedMs + (w.pausedAt ? end - w.pausedAt : 0), note: w.note,
       exercises: done.map(e => ({ exId: e.exId, name: byId[e.exId]?.name || e.exId, rest: e.rest, ss: e.ss, note: e.note, sets: e.sets.map(({ key, t, ...s }) => s) }))
     };
@@ -219,7 +224,7 @@ export function Workout({ w, update, onFinished }) {
               const label = TYPE_LABEL[s.type] || ++n, p = matchPrev(prev, ex.sets, si);
               const ptxt = p ? (p.sec ? fmtSec(p.sec) : `${fmtKg(p.kg) || 0}×${p.reps ?? 0}`) : '–';
               return (
-                <div class={'set-row' + (s.done ? ' done' : '')} style={{ '--cols': fields.length }} key={s.key}>
+                <Fragment key={s.key}><div class={'set-row' + (s.done ? ' done' : '')} style={{ '--cols': fields.length }}>
                   <button class={'set-type t-' + s.type} onClick={() => setMenu({ kind: 'set', ei, si })} aria-label={'Série ' + label + ', ' + TYPE_NAME[s.type]}>{label}{s.pr?.length ? <span class="pr"><Icon n="trophy" size={12} /></span> : ''}</button>
                   <button class="prev" disabled={!p} onClick={() => mut(c => { Object.assign(c.exercises[ei].sets[si], target(p)); })}>{ptxt}</button>
                   {fields.map((f, fi) => {
@@ -228,7 +233,14 @@ export function Workout({ w, update, onFinished }) {
                   })}
                   <button class="done-btn" onClick={() => toggleDone(ei, si)} aria-label={s.done ? 'Annuler la validation' : 'Valider la série'}><Icon n="check" /></button>
                 </div>
-              );
+                {rpeAsk === s.key && s.done && (
+                  <div class="rpe-pick" role="group" aria-label="RPE de la série">
+                    {[6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10].map(v => (
+                      <button class={'rpe-chip' + (s.t?.rpe === v ? ' tgt' : '')} onClick={() => { setRpeAsk(null); mut(c => { c.exercises[ei].sets[si].rpe = v; }); }}>{fmtKg(v)}</button>
+                    ))}
+                  </div>
+                )}
+              </Fragment>);
             })}
             <div class="wk-ex-foot">
               <button class="btn ghost small" onClick={() => mut(c => {

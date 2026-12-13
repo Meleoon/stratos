@@ -18,7 +18,7 @@ async function move(table, list, i, d) {
   await save(table, { ...b, order: i });
 }
 
-export function Routines({ onStart }) {
+export function Routines({ onStart, onSettings }) {
   const data = useLive(async () => ({ routines: alive(await db.routines.toArray()), folders: alive(await db.folders.toArray()) }), [], { routines: [], folders: [] });
   const exs = useExercises();
   const names = Object.fromEntries(exs.map(e => [e.id, e.name]));
@@ -37,8 +37,9 @@ export function Routines({ onStart }) {
       <button class="btn big wide" onClick={() => onStart(null)}><Icon n="plus" /> Démarrer une séance libre</button>
       <div class="sec-head">
         <h2>Routines</h2>
-        <button class="btn ghost small" onClick={newFolder}><Icon n="folder" size={18} /> Dossier</button>
+        <button class="icon-btn" onClick={newFolder} aria-label="Nouveau dossier"><Icon n="folder" /></button>
         <button class="btn small" onClick={() => setEdit({})}><Icon n="plus" size={18} /> Routine</button>
+        <button class="icon-btn" onClick={onSettings} aria-label="Réglages"><Icon n="gear" /></button>
       </div>
       {!data.routines.length && <p class="muted">Crée ta première routine (ex. « Haut du corps A ») pour démarrer tes séances en un geste.</p>}
       {sections.map((f, fi) => {
@@ -101,7 +102,8 @@ export function Routines({ onStart }) {
   );
 }
 
-export function RoutineEdit({ routine, folders, onClose }) {
+// onSave : sert aussi à modifier une séance du programme (pas de dossier, enregistrement par l'appelant).
+export function RoutineEdit({ routine, folders = [], onClose, onSave }) {
   const exs = useExercises(), settings = useSettings();
   const byId = Object.fromEntries(exs.map(e => [e.id, e]));
   const [r, setR] = useState(() => ({ name: '', folderId: null, note: '', exercises: [], ...structuredClone(routine) }));
@@ -111,19 +113,20 @@ export function RoutineEdit({ routine, folders, onClose }) {
 
   const ok = async () => {
     if (!r.name.trim()) return toast('Donne un nom à la routine.');
+    if (onSave) { await onSave({ ...r, name: r.name.trim() }); return onClose(); }
     await save('routines', { ...r, id: r.id || uid(), name: r.name.trim(), order: r.order ?? 999 });
     onClose();
   };
 
   return (
-    <Sheet title={routine.id ? 'Modifier la routine' : 'Nouvelle routine'} onClose={onClose} full>
+    <Sheet title={onSave ? 'Modifier la séance' : routine.id ? 'Modifier la routine' : 'Nouvelle routine'} onClose={onClose} full>
       <label>Nom<input value={r.name} onInput={e => setR({ ...r, name: e.target.value })} placeholder="ex. Haut du corps A" /></label>
-      <label>Dossier
+      {!onSave && <label>Dossier
         <select value={r.folderId || ''} onChange={e => setR({ ...r, folderId: e.target.value || null })}>
           <option value="">Sans dossier</option>
           {folders.map(f => <option value={f.id}>{f.name}</option>)}
         </select>
-      </label>
+      </label>}
       {r.exercises.map((ex, ei) => {
         const def = byId[ex.exId] || { name: ex.exId, type: 'kg' };
         const time = def.type === 'duree' || def.type === 'cardio';
@@ -145,9 +148,9 @@ export function RoutineEdit({ routine, folders, onClose }) {
                   <option value="n">{si + 1}</option><option value="w">Échauff.</option><option value="d">Drop</option><option value="f">Échec</option>
                 </select>
                 {time
-                  ? <input inputmode="numeric" value={s.sec ?? ''} onInput={e => mut(c => { c.exercises[ei].sets[si].sec = num(e.target.value); })} aria-label="Secondes" />
+                  ? <input inputmode="numeric" value={s.secMax ?? s.sec ?? ''} onInput={e => mut(c => { Object.assign(c.exercises[ei].sets[si], { sec: num(e.target.value), secMax: null }); })} aria-label="Secondes" />
                   : <input inputmode="decimal" value={s.kg ?? ''} onInput={e => mut(c => { c.exercises[ei].sets[si].kg = num(e.target.value); })} aria-label="kg" />}
-                {time ? <span /> : <input inputmode="numeric" value={s.reps ?? ''} onInput={e => mut(c => { c.exercises[ei].sets[si].reps = num(e.target.value); })} aria-label="Répétitions" />}
+                {time ? <span /> : <input inputmode="numeric" value={s.repsMax ?? s.reps ?? ''} onInput={e => mut(c => { Object.assign(c.exercises[ei].sets[si], { reps: num(e.target.value), repsMax: null }); })} aria-label="Répétitions" />}
                 <button class="icon-btn" onClick={() => mut(c => { c.exercises[ei].sets.splice(si, 1); })} aria-label="Supprimer la série"><Icon n="x" size={18} /></button>
               </div>
             ))}
@@ -157,7 +160,7 @@ export function RoutineEdit({ routine, folders, onClose }) {
       })}
       <button class="btn ghost wide" onClick={() => setPicker(true)}><Icon n="plus" /> Ajouter des exercices</button>
       <label>Note<textarea rows="2" value={r.note} onInput={e => setR({ ...r, note: e.target.value })} /></label>
-      <button class="btn wide" onClick={ok}>Enregistrer la routine</button>
+      <button class="btn wide" onClick={ok}>{onSave ? 'Enregistrer la séance' : 'Enregistrer la routine'}</button>
 
       {menu != null && (() => {
         const ex = r.exercises[menu], nx = r.exercises[menu + 1];

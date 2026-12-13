@@ -10,11 +10,11 @@ const SET_TYPES = ['n', 'w', 'd', 'f'];
 const LIB = new Set(LIBRARY.map(e => e.id));
 const own = (o, k) => Object.hasOwn(o, k); // « __proto__ », « constructor »… ne passent pas
 
-const fail = m => { throw new Error(m); };
+export const fail = m => { throw new Error(m); };
 const BAD = 'Partage invalide ou abîmé.';
-const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+export const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 // Texte : caractères de contrôle et d'inversion de sens retirés, longueur bornée.
-const str = (v, max, lines = false) => typeof v !== 'string' ? ''
+export const str = (v, max, lines = false) => typeof v !== 'string' ? ''
   : v.replace(lines ? /[\u0000-\u0009\u000b-\u001f\u007f‪-‮⁦-⁩]/g : /[\u0000-\u001f\u007f‪-‮⁦-⁩]/g, ' ').trim().slice(0, max);
 const num = (v, max, k = 100) => { // k = 100 : arrondi au centième ; 1 : entier
   if (v == null) return null;

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { useSettings, kvSet, exportAll, importAll, DEFAULT_SETTINGS } from '../db.js';
 import { fmtKg, fmtSec } from '../calc.js';
-import { toast } from '../ui.jsx';
+import { Icon, toast } from '../ui.jsx';
 import { Chips } from '../chart.jsx';
 import { SyncCards } from './Sync.jsx';
 import { resendAll, autoSync } from '../sync.js';
@@ -9,7 +9,7 @@ import { THEMES, MODES, getLook, setLook, resolvedMode } from '../theme.js';
 
 const REST = [0, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300];
 
-export function Settings() {
+export function Settings({ onBack }) {
   const s = useSettings();
   const [persist, setPersist] = useState(null);
   useEffect(() => { navigator.storage?.persisted?.().then(setPersist); }, []);
@@ -39,7 +39,7 @@ export function Settings() {
 
   return (
     <div class="page">
-      <h2>Réglages</h2>
+      <div class="sec-head"><button class="icon-btn" onClick={onBack} aria-label="Retour"><Icon n="back" /></button><h2>Réglages</h2></div>
       <section class="card">
         <h3>Apparence</h3>
         <Chips items={MODES} value={look.mode} onChange={mode => changeLook({ ...look, mode })} />

@@ -3,7 +3,7 @@
 // Deux sortes d'accès : jeton d'appareil (lecture/écriture, synchro) et clé API (lecture seule, Dashboard).
 import { LIBRARY, MUSCLES } from '../../app/src/exercises.js';
 
-const TABLES = ['workouts', 'routines', 'folders', 'exercises', 'measures', 'tests', 'profile', 'attempts', 'runs']; // jamais de photos ; tests, profil, défis et courses jamais lus par l'API Dashboard
+const TABLES = ['workouts', 'routines', 'folders', 'exercises', 'measures', 'tests', 'profile', 'attempts', 'runs', 'programs']; // jamais de photos ; tests, profil, défis, courses et programme jamais lus par l'API Dashboard
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_BODY = 3_000_000, MAX_ROWS = 300, MAX_ROW = 200_000, PULL = 300;
 const LIB = Object.fromEntries(LIBRARY.map(e => [e.id, e]));

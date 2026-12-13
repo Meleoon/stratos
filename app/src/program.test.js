@@ -84,3 +84,19 @@ test('séance du programme → séance préchargée', () => {
   assert.equal(r.exercises[0].note, 'Charge : 80 % du max.'); // % gardé en note
   assert.equal(toRoutine(p, p.blocks[0].weeks[1].sessions[0]).exercises.length, 0); // exercice inconnu non encore créé
 });
+
+test('réimport : différences, avancement gardé, décaler', async () => {
+  const { diffPrograms, carryOver, postpone } = await import('./program.js');
+  const mk = sets => validateProgram({ app: 'stratos', kind: 'programme', v: 1, program: { name: 'P', blocks: [{ name: 'B', weeks: [{ sessions: [
+    { name: 'A', exercises: [{ exId: 'squat', sets }] }, { name: 'B', exercises: [{ exId: 'squat', sets: [{ reps: 5 }] }] }] }] }] } }, LIBRARY).program;
+  const a = mk([{ reps: 5 }]), b = mk([{ reps: 6 }]);
+  b.blocks[0].weeks[0].sessions.push({ id: 'x', name: 'C', exercises: [] });
+  a.skipped = [a.blocks[0].weeks[0].sessions[1].id, 'disparu'];
+  assert.deepEqual(diffPrograms(a, b), { added: ['B, semaine 1, C'], removed: [], changed: ['B, semaine 1, A'] });
+  const c = carryOver(a, b);
+  assert.equal(c.id, a.id);
+  assert.equal(c.blocks[0].weeks[0].sessions[0].id, a.blocks[0].weeks[0].sessions[0].id);
+  assert.deepEqual(c.skipped, [a.blocks[0].weeks[0].sessions[1].id]);
+  postpone(c, 0, 0, 0);
+  assert.deepEqual(c.blocks[0].weeks[0].sessions.map(s => s.name), ['B', 'C', 'A']);
+});

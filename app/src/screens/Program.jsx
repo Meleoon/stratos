@@ -1,7 +1,7 @@
-import { useRef, useState } from 'preact/hooks';
-import { db, save, remove, uid, alive, useLive, finishedWorkouts, useExercises, useSettings, kvSet } from '../db.js';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { db, save, remove, uid, alive, useLive, finishedWorkouts, useExercises, useSettings, kvGet, kvSet } from '../db.js';
 import { MUSCLES, norm, search } from '../exercises.js';
-import { parseProgram, exportProgram, progressOf, toRoutine, setText } from '../program.js';
+import { parseProgram, exportProgram, progressOf, toRoutine, setText, diffPrograms, carryOver, postpone } from '../program.js';
 import { weekStart, dayKey } from '../calc.js';
 import { Icon, Sheet, Menu, toast } from '../ui.jsx';
 import { RoutineEdit } from './Routines.jsx';
@@ -23,8 +23,12 @@ export function Program({ onStart }) {
   const exs = useExercises(), settings = useSettings();
   const fileRef = useRef(null);
   const [review, setReview] = useState(null), [menu, setMenu] = useState(null), [edit, setEdit] = useState(null), [open, setOpen] = useState({});
+  const [versions, setVersions] = useState([]), [redo, setRedo] = useState([]), [showV, setShowV] = useState(false), [phases, setPhases] = useState(null);
+  const p = programs?.[0];
+  // Versions : les 30 dernières, sur ce téléphone seulement (pas synchronisées).
+  const vKey = p && 'pv:' + p.id;
+  useEffect(() => { if (vKey) kvGet(vKey, []).then(setVersions); setRedo([]); }, [vKey]);
   if (programs === undefined) return null;
-  const p = programs[0];
   const exName = x => exs.find(e => e.id === x.exId)?.name || x.name || x.exId;
 
   const pick = async e => {
@@ -49,7 +53,15 @@ export function Program({ onStart }) {
 
   const pr = progressOf(p, ws);
   // Toute modification : copie, changement, renumérotation des semaines (repères des phases), enregistrement.
-  const mutP = fn => { const c = structuredClone(p); fn(c); let n = 0; for (const b of c.blocks) for (const w of b.weeks) w.n = ++n; return save('programs', c); };
+  const keep = async (list) => { const v = list.slice(-30); setVersions(v); await kvSet(vKey, v); };
+  const mutP = async fn => {
+    const c = structuredClone(p); fn(c); let n = 0; for (const b of c.blocks) for (const w of b.weeks) w.n = ++n;
+    await keep([...versions, { at: Date.now(), p }]); setRedo([]);
+    return save('programs', c);
+  };
+  const undo = async () => { const v = versions.at(-1); if (!v) return; setRedo([...redo, p]); await keep(versions.slice(0, -1)); await save('programs', v.p); toast('Modification annulée'); };
+  const redoIt = async () => { const r = redo.at(-1); if (!r) return; setRedo(redo.slice(0, -1)); await keep([...versions, { at: Date.now(), p }]); await save('programs', r); toast('Modification rétablie'); };
+  const restore = async v => { if (!confirm('Revenir à cette version ? La version actuelle reste dans la liste.')) return; await keep([...versions, { at: Date.now(), p }]); await save('programs', v.p); setShowV(false); toast('Version restaurée'); };
   const sportDays = settings.sportDays ?? [1, 2, 4]; // mardi, mercredi, vendredi (lundi = 0)
   const monday = weekStart(Date.now()), trained = new Set(ws.filter(w => w.start >= monday).map(w => dayKey(w.start)));
   const nx = pr.next;
@@ -64,7 +76,10 @@ export function Program({ onStart }) {
 
   return (
     <div class="page">
-      <div class="sec-head"><h2>Programme</h2><button class="icon-btn" onClick={() => setMenu({ kind: 'prog' })} aria-label="Options du programme"><Icon n="dots" /></button></div>
+      <div class="sec-head"><h2>Programme</h2>
+        {versions.length > 0 && <button class="icon-btn" onClick={undo} aria-label="Annuler la dernière modification"><Icon n="undo" /></button>}
+        {redo.length > 0 && <button class="icon-btn" onClick={redoIt} aria-label="Rétablir"><Icon n="redo" /></button>}
+        <button class="icon-btn" onClick={() => setMenu({ kind: 'prog' })} aria-label="Options du programme"><Icon n="dots" /></button></div>
       <p class="muted small pg-name">{p.name} · {pr.done}/{pr.total} séances</p>
 
       <section class="card pg-today">
@@ -76,6 +91,7 @@ export function Program({ onStart }) {
           <div class="pg-go">
             <button class="btn big" onClick={() => start(nx.session)}><Icon n="play" /> Démarrer</button>
             <button class="btn ghost" onClick={() => mutP(c => { c.skipped = [...(c.skipped || []), nx.session.id]; })}>Passer</button>
+            {nx.s < nx.week.sessions.length - 1 && <button class="btn ghost" onClick={() => mutP(c => postpone(c, nx.b, nx.w, nx.s))}>Décaler</button>}
           </div>
         </> : <p>Programme terminé. Bravo ! Importe le suivant depuis le menu ⋯.</p>}
       </section>
@@ -99,10 +115,13 @@ export function Program({ onStart }) {
         const bp = pr.blocks[b];
         return (
           <section class="card">
+            <div class="routine-top">
             <button class="pg-block" onClick={() => setOpen({ ...open, [b]: !isOpen(b) })} aria-expanded={isOpen(b)}>
               <span><b>{block.name}</b><small class="muted">{bp.done}/{bp.total} séances{bp.skipped ? ` · ${bp.skipped} passée${bp.skipped > 1 ? 's' : ''}` : ''}{b === curBlock ? ` · semaine ${nx.w + 1}/${block.weeks.length}` : ''}</small></span>
               <Icon n={isOpen(b) ? 'up' : 'down'} size={18} />
             </button>
+            <button class="icon-btn" onClick={() => setMenu({ kind: 'block', b })} aria-label={`Options du bloc ${block.name}`}><Icon n="dots" size={18} /></button>
+            </div>
             <div class="pg-bar"><i style={{ width: (bp.total ? ((bp.done + bp.skipped) / bp.total) * 100 : 0) + '%' }} /></div>
             {isOpen(b) && <>
               {block.goal && <p class="small muted">{block.goal}</p>}
@@ -131,10 +150,37 @@ export function Program({ onStart }) {
         { label: 'Exporter le programme (.json)', fn: exportIt },
         { label: 'Importer un autre programme', fn: () => fileRef.current.click() },
         { label: 'Renommer', fn: () => { const n = prompt('Nom du programme', p.name); if (n?.trim()) mutP(c => { c.name = n.trim().slice(0, 80); }); } },
+        versions.length > 0 && { label: `Versions précédentes (${versions.length})`, fn: () => setShowV(true) },
+        { label: 'Modifier les phases', fn: () => setPhases(structuredClone(p.phases || [])) },
         { label: 'Ajouter un bloc', fn: () => mutP(c => { c.blocks.push({ id: uid(), name: `Bloc ${c.blocks.length + 1}`, goal: '', weeks: [{ id: uid(), n: 0, deload: false, sessions: [] }] }); }) },
         { label: 'Supprimer le programme', danger: true, fn: () => confirm('Supprimer ce programme ? Tes séances faites restent dans l’historique.') && remove('programs', p) }
       ]} />}
       {hiddenInput}
+      {menu?.kind === 'block' && (() => {
+        const { b } = menu, bl = p.blocks[b];
+        return <Menu title={bl.name} onClose={() => setMenu(null)} items={[
+          { label: 'Renommer', fn: () => { const n = prompt('Nom du bloc', bl.name); if (n?.trim()) mutP(c => { c.blocks[b].name = n.trim().slice(0, 80); }); } },
+          { label: 'Modifier l’objectif', fn: () => { const g = prompt('Objectif du bloc', bl.goal || ''); if (g != null) mutP(c => { c.blocks[b].goal = g.trim().slice(0, 500); }); } },
+          { label: 'Dupliquer le bloc', fn: () => mutP(c => { const copy = structuredClone(bl); copy.id = uid(); copy.name += ' (copie)'; copy.weeks.forEach(w => { w.id = uid(); w.sessions.forEach(s => { s.id = uid(); }); }); c.blocks.splice(b + 1, 0, copy); }) },
+          b > 0 && { label: 'Monter', fn: () => mutP(c => { c.blocks.splice(b - 1, 0, c.blocks.splice(b, 1)[0]); }) },
+          p.blocks.length > 1 && { label: 'Supprimer le bloc', danger: true, fn: () => confirm('Supprimer ce bloc et ses séances ?') && mutP(c => { c.blocks.splice(b, 1); }) }
+        ]} />;
+      })()}
+      {showV && <Sheet title="Versions précédentes" onClose={() => setShowV(false)}>
+        <p class="small muted">Les 30 dernières versions, gardées sur ce téléphone.</p>
+        {[...versions].reverse().map(v => <button class="pg-sess" onClick={() => restore(v)}><span>{new Date(v.at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}<small class="muted">{v.p.name} · {v.p.blocks.length} blocs</small></span></button>)}
+      </Sheet>}
+      {phases && <Sheet title="Phases de l’année" onClose={() => setPhases(null)}>
+        <p class="small muted">Numéros de semaine du programme (1 à {p.blocks.reduce((n, b) => n + b.weeks.length, 0)}). Sans phase, la frise est masquée.</p>
+        {phases.map((ph, i) => <div class="pg-phase-row">
+          <input aria-label="Nom de la phase" value={ph.name} onInput={e => { ph.name = e.target.value; setPhases([...phases]); }} />
+          <input aria-label="Première semaine" inputMode="numeric" value={ph.from} onInput={e => { ph.from = +e.target.value || 1; setPhases([...phases]); }} />
+          <input aria-label="Dernière semaine" inputMode="numeric" value={ph.to} onInput={e => { ph.to = +e.target.value || 1; setPhases([...phases]); }} />
+          <button class="icon-btn" aria-label="Supprimer la phase" onClick={() => setPhases(phases.filter((_, j) => j !== i))}><Icon n="x" size={18} /></button>
+        </div>)}
+        <button class="btn ghost small" onClick={() => setPhases([...phases, { name: 'Phase', from: 1, to: 1 }])}><Icon n="plus" size={18} /> Phase</button>
+        <button class="btn wide" onClick={() => { const total = p.blocks.reduce((n, b) => n + b.weeks.length, 0); mutP(c => { c.phases = phases.filter(x => x.name.trim()).map(x => ({ name: x.name.trim().slice(0, 80), from: Math.min(Math.max(1, x.from), total), to: Math.min(Math.max(x.from, x.to), total) })); }); setPhases(null); }}>Enregistrer</button>
+      </Sheet>}
       {menu?.kind === 'week' && (() => {
         const { b, w } = menu, wk = p.blocks[b].weeks;
         return <Menu title={`Semaine ${w + 1}`} onClose={() => setMenu(null)} items={[
@@ -152,6 +198,7 @@ export function Program({ onStart }) {
           st === 'todo' && { label: 'Passer', fn: () => mutP(c => { c.skipped = [...(c.skipped || []), ses.id]; }) },
           st === 'skipped' && { label: 'Remettre dans la liste', fn: () => mutP(c => { c.skipped = c.skipped.filter(x => x !== ses.id); }) },
           { label: 'Dupliquer', fn: () => mutP(c => { const copy = { ...structuredClone(ses), id: uid(), name: ses.name + ' (copie)' }; c.blocks[b].weeks[w].sessions.splice(s + 1, 0, copy); }) },
+          st === 'todo' && s < p.blocks[b].weeks[w].sessions.length - 1 && { label: 'Décaler en fin de semaine', fn: () => mutP(c => postpone(c, b, w, s)) },
           s > 0 && { label: 'Monter', fn: () => mutP(c => { const l = c.blocks[b].weeks[w].sessions; l.splice(s - 1, 0, l.splice(s, 1)[0]); }) },
           { label: 'Supprimer', danger: true, fn: () => confirm('Supprimer cette séance du programme ?') && mutP(c => { c.blocks[b].weeks[w].sessions.splice(s, 1); }) }
         ]} />;
@@ -188,6 +235,8 @@ function Review({ program, warnings, replacing, onClose }) {
   const [muscles, setMuscles] = useState({});
   const nWeeks = program.blocks.reduce((n, b) => n + b.weeks.length, 0);
   const nSess = program.blocks.reduce((n, b) => n + b.weeks.reduce((m, w) => m + w.sessions.length, 0), 0);
+  const diff = replacing && diffPrograms(replacing, program);
+  const [keepProgress, setKeep] = useState(true);
 
   const ok = async () => {
     if (replacing && !confirm(`Remplacer « ${replacing.name} » ? Tes séances faites restent dans l’historique.`)) return;
@@ -200,8 +249,14 @@ function Review({ program, warnings, replacing, onClose }) {
       ids[norm(x.name)] = id;
     }
     for (const b of program.blocks) for (const w of b.weeks) for (const s of w.sessions) for (const x of s.exercises) if (!x.exId) { x.exId = ids[norm(x.name)]; x.name = ''; }
-    await save('programs', program);
-    if (replacing) await remove('programs', replacing);
+    if (replacing && keepProgress) {
+      const merged = carryOver(replacing, program);
+      await kvSet('pv:' + replacing.id, [...(await kvGet('pv:' + replacing.id, [])), { at: Date.now(), p: replacing }].slice(-30));
+      await save('programs', merged);
+    } else {
+      await save('programs', program);
+      if (replacing) await remove('programs', replacing);
+    }
     toast('Programme importé');
     onClose();
   };
@@ -209,6 +264,12 @@ function Review({ program, warnings, replacing, onClose }) {
   return (
     <Sheet title="Voici ce que j’ai compris" onClose={onClose} full>
       <p><b>{program.name}</b><br /><small class="muted">{program.blocks.length} bloc{program.blocks.length > 1 ? 's' : ''} · {nWeeks} semaines · {nSess} séances{program.phases.length ? ` · ${program.phases.length} phases` : ''}</small></p>
+      {diff && <section class="card">
+        <b class="small">Par rapport à « {replacing.name} »</b>
+        {!diff.added.length && !diff.removed.length && !diff.changed.length && <p class="small">Aucune différence dans les séances.</p>}
+        {[['Ajoutées', diff.added], ['Modifiées', diff.changed], ['Retirées', diff.removed]].map(([t, l]) => l.length > 0 && <details class="small"><summary>{t} : {l.length}</summary>{l.slice(0, 100).map(x => <p>{x}</p>)}</details>)}
+        <label class="inline small"><input type="checkbox" checked={keepProgress} onChange={e => setKeep(e.target.checked)} /> Garder mon avancement (séances faites, versions)</label>
+      </section>}
       {warnings.length > 0 && <section class="card lv-safety"><b class="small">À vérifier</b>{warnings.map(w => <p class="small">{w}</p>)}</section>}
       {unknown.length > 0 && <section class="card">
         <b class="small">Exercices non reconnus</b>

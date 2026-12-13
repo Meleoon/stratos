@@ -25,7 +25,7 @@ h3 { font-size: 1.05rem; margin: .2em 0; }
 .muted { color: var(--muted); } .small { font-size: .85rem; } .center { text-align: center; }
 .warn { color: var(--warm); }
 
-.main { padding: calc(var(--safe-t) + 8px) calc(var(--pad) + env(safe-area-inset-right, 0px)) calc(var(--tab-h) + var(--safe-b) + 28px) calc(var(--pad) + env(safe-area-inset-left, 0px)); max-width: 640px; margin: 0 auto; }
+.main { padding: calc(var(--safe-t) + 20px) calc(var(--pad) + env(safe-area-inset-right, 0px)) calc(var(--tab-h) + var(--safe-b) + 28px) calc(var(--pad) + env(safe-area-inset-left, 0px)); max-width: 640px; margin: 0 auto; }
 .page > * + * { margin-top: 16px; }
 
 /* Barre d'onglets */
@@ -334,3 +334,6 @@ input[type="range"] { padding: 0; min-height: 44px; background: none; border: 0;
 .pg-phases div.on { background: var(--accent); color: var(--accent-ink); } .pg-phases small { white-space: nowrap; font-size: .7rem; }
 .pg-rev { padding: 4px 0; } .pg-rev p { margin: 2px 0; }
 details > summary { cursor: pointer; min-height: 32px; }
+.pg-phase-row { display: grid; grid-template-columns: 1fr 56px 56px auto; gap: 6px; align-items: center; margin-bottom: 6px; }
+.pg-go { grid-template-columns: 2fr; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.routine-top > .pg-block { flex: 1; min-width: 0; }

@@ -18,7 +18,12 @@ const P = {
   trophy: 'M8 4h8v5a4 4 0 0 1-8 0zM8 6H4a3 3 0 0 0 4 4M16 6h4a3 3 0 0 1-4 4M12 13v4M8 20h8',
   back: 'M15 5l-7 7 7 7',
   chart: 'M4 20V10M10 20V4M16 20v-7M21 20H3',
-  calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4'
+  calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
+  redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3',
+  home: 'M3 11l9-7 9 7M5 10v10h14V10',
+  flame: 'M12 21c-4 0-7-3-7-7 0-4 3-6 4-10 2 2 3 4 3 6 1-1 2-2 2-4 3 2 5 5 5 8 0 4-3 7-7 7z',
+  pin: 'M9 4h6l-1 6 3 3H7l3-3zM12 13v8'
 };
 export const Icon = ({ n, size = 22 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

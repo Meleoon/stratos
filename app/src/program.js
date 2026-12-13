@@ -145,3 +145,34 @@ export function setText(s) {
   const load = s.kg != null ? ` × ${String(s.kg).replace('.', ',')} kg` : s.pct != null ? ` × ${s.pct} %` : '';
   return `${amount}${load}${s.rpe != null ? ` @ RPE ${String(s.rpe).replace('.', ',')}` : ''}${s.cat ? ` · ${CATS[s.cat]}` : ''}`;
 }
+
+// Repère stable d'une séance pour comparer deux versions : bloc, semaine, nom.
+const sessKey = x => `${norm(x.block.name)}|${x.w}|${norm(x.session.name)}`;
+const sessLabel = x => `${x.block.name}, semaine ${x.w + 1}, ${x.session.name}`;
+const body = s => JSON.stringify(s.exercises.map(({ key, ...x }) => x));
+
+// Différences entre l'ancien et le nouveau programme (réimport) : séances ajoutées, retirées, modifiées.
+export function diffPrograms(a, b) {
+  const old = new Map(sessionsOf(a).map(x => [sessKey(x), x])), now = new Map(sessionsOf(b).map(x => [sessKey(x), x]));
+  const out = { added: [], removed: [], changed: [] };
+  for (const [k, x] of now) !old.has(k) ? out.added.push(sessLabel(x)) : body(old.get(k).session) !== body(x.session) && out.changed.push(sessLabel(x));
+  for (const [k, x] of old) if (!now.has(k)) out.removed.push(sessLabel(x));
+  return out;
+}
+
+// Réimport : le nouveau programme garde l'id de l'ancien et l'id des séances retrouvées, donc l'avancement.
+export function carryOver(oldP, newP) {
+  const old = new Map(sessionsOf(oldP).map(x => [sessKey(x), x.session.id]));
+  const p = structuredClone(newP);
+  p.id = oldP.id;
+  for (const x of sessionsOf(p)) { const id = old.get(sessKey(x)); if (id) x.session.id = id; }
+  const ids = new Set(sessionsOf(p).map(x => x.session.id));
+  p.skipped = (oldP.skipped || []).filter(id => ids.has(id));
+  return p;
+}
+
+// Décaler : la séance passe en fin de semaine (programme par séquence).
+export function postpone(p, b, w, s) {
+  const list = p.blocks[b].weeks[w].sessions;
+  list.push(list.splice(s, 1)[0]);
+}

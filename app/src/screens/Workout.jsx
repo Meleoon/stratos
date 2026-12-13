@@ -1,6 +1,7 @@
 import { Fragment } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { finishedWorkouts, save, uid, useExercises, useSettings, kvGet, kvSet, allExercises } from '../db.js';
+import { db, alive, finishedWorkouts, save, uid, useExercises, useSettings, kvGet, kvSet, allExercises } from '../db.js';
+import { CHAINS, withKnowledge, levelUp, critText } from '../skills.js';
 import { suggest, mergeRules, learnedBias } from '../overload.js';
 import { bests, newRecords, plates, warmup, fmtKg, fmtSec, fmtDur, workoutStats } from '../calc.js';
 import { Icon, Menu, Sheet, toast, useNow, beep, chime, unlockAudio, useWakeLock } from '../ui.jsx';
@@ -52,6 +53,7 @@ export function newExercise(exId, ws, settings, rx, fromProgram, ctx) {
   }
   return {
     key: uid(), exId, rest: rx?.rest ?? last?.rest ?? settings.rest, ss: rx?.ss ?? null, note: rx?.note || '', why, sug,
+    up: ctx?.chains ? levelUp(ctx.chains, exId, ws) : null,
     showRpe: tg.some(s => s.rpe != null) || undefined, showNote: !!rx?.note || undefined,
     sets
   };
@@ -59,7 +61,8 @@ export function newExercise(exId, ws, settings, rx, fromProgram, ctx) {
 
 export async function makeWorkout(routine, settings) {
   const ws = await finishedWorkouts();
-  const ctx = routine?.fromProgram ? { rules: mergeRules(await kvGet('rules')), bias: await kvGet('obias', {}), exs: await allExercises() } : null;
+  const chains = withKnowledge(CHAINS, await kvGet('knowledge'));
+  const ctx = routine?.fromProgram ? { rules: mergeRules(await kvGet('rules')), bias: await kvGet('obias', {}), exs: await allExercises(), chains } : { chains };
   return {
     id: uid(), name: routine?.name || 'Séance libre', routineId: routine?.id || null, prog: routine?.prog || null,
     start: Date.now(), pausedMs: 0, pausedAt: null, note: '', restEnd: null,
@@ -238,6 +241,18 @@ export function Workout({ w, update, onFinished }) {
               <h3>{def.name}{ex.ss && <span class="tag">superset</span>}</h3>
               <button class="icon-btn" onClick={() => setMenu({ kind: 'ex', ei })} aria-label="Options de l’exercice"><Icon n="dots" /></button>
             </div>
+            {ex.up && <div class="lvl-up">
+              <p class="small"><b>Niveau maîtrisé</b> ({critText(ex.up.crit)}) : passer à <b>{byId[ex.up.next.exId]?.name}{ex.up.next.kg ? ' lesté' : ''}</b> ? Seulement si la forme était propre.</p>
+              <div class="row2">
+                <button class="btn small ghost" onClick={() => mut(c => { c.exercises[ei].up = null; })}>Pas maintenant</button>
+                <button class="btn small" onClick={async () => {
+                  const up = ex.up, p = alive(await db.profile.toArray()).sort((a, b) => b.updatedAt - a.updatedAt)[0] || { id: uid() };
+                  await save('profile', { ...p, skills: { ...p.skills, [up.chain]: up.to } });
+                  mut(c => { const x = c.exercises[ei]; x.up = null; if (x.exId !== up.next.exId) { x.exId = up.next.exId; x.sets.forEach(s => { if (!s.done) s.t = {}; }); } });
+                  toast(`${up.name} : nouveau niveau`);
+                }}>Passer au niveau</button>
+              </div>
+            </div>}
             {ex.why && <p class="small sug-why">{ex.why} <button class="link" onClick={() => mut(c => { const x = c.exercises[ei]; x.why = null; x.sug = null; x.sets.forEach(s => { if (s.t0) s.t = s.t0; }); })}>Ignorer</button></p>}
             {ex.showNote && <textarea class="note" rows="1" placeholder="Note sur l’exercice" value={ex.note} onInput={e => mut(c => { c.exercises[ei].note = e.target.value; })} />}
             <div class="set-row head" style={{ '--cols': fields.length }}>

@@ -343,3 +343,8 @@ details > summary { cursor: pointer; min-height: 32px; }
 .rule-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
 .rule-grid input { width: 64px; }
 details > summary h3 { display: inline; }
+.lvl-up { border: 1px solid var(--accent); border-radius: 12px; padding: 8px 10px; margin-bottom: 8px; }
+.sk-nav { display: flex; align-items: center; gap: 2px; } .sk-fwd svg { transform: scaleX(-1); }
+.sk-steps { display: flex; gap: 4px; margin: 4px 0 8px; } .sk-steps i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.sk-steps i.done { background: var(--muted); } .sk-steps i.on { background: var(--accent); }
+.sk .ok { color: var(--accent); }

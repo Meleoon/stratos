@@ -81,6 +81,9 @@ export function suggest(set, hist, { step = 2.5, rules = DEFAULT_RULES, now = Da
   // Nouveau format (reps très différentes de la dernière fois) : charge recalculée depuis le max estimé, reps en réserve comprises.
   if (!anchor && lo != null && best && (minReps < lo - 2 || minReps > hi + 2) && lk > 0)
     return out(roundTo(best / (1 + (hi + 10 - tgt) / 30), step), `Nouveau format (${hi} reps) : charge tirée de ${bestTxt} (${fmt(Math.round(best))} kg), RPE ${fmt(tgt)}`);
+  // Charge prévue dans un autre format (reps toutes hors plage et charge éloignée) : le RPE de la dernière fois ne se compare pas.
+  if (anchor && lo != null && lk > 0 && last.sets.every(s => s.reps < lo || s.reps > hi) && Math.abs(lk - anchor.kg) > anchor.kg * 0.05)
+    return out(anchor.kg, anchor.why);
   if (past.length >= 3 && past.slice(0, 3).every(missed)) return down(10, '3 séances difficiles de suite : décharge conseillée (−10 %)');
   if (past.length >= 2 && missed(past[0]) && missed(past[1])) return down(5, 'Répétitions manquées deux séances de suite : −5 %');
   if (missed(last)) return hold(`Répétitions manquées la dernière fois (${minReps} < ${lo}) : même charge`);

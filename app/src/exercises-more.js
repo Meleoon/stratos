@@ -29,6 +29,7 @@ const ROWS = [
   ['cable-press', 'Développé debout à la poulie', 'standing cable press', 'pecs', 'triceps abdos', 'poulie', 'kg', 'Dos à la poulie, un pied devant. Pousse les poignées devant toi sans laisser le buste partir en arrière.'],
   ['reverse-bench', 'Développé couché prise inversée', 'reverse grip bench press', 'pecs', 'triceps delt_ant', 'barre', 'kg', 'Paumes vers toi, prise à largeur d’épaules. Descends vers le bas des pecs, coudes serrés. Charge modérée.'],
   ['pause-bench', 'Développé couché marqué', 'paused bench press', 'pecs', 'triceps delt_ant', 'barre', 'kg', 'Comme le développé couché, mais marque une pause d’une seconde barre posée sur la poitrine avant de pousser.'],
+  ['tempo-bench', 'Développé couché tempo', 'tempo bench press, développé couché lent, 3-2-1', 'pecs', 'triceps delt_ant', 'barre', 'kg', 'Comme le développé couché, à vitesse imposée : descente lente, pause sur la poitrine, montée contrôlée. Le tempo est donné en secondes.'],
 
   // ——— Dos : grand dorsal
   ['close-pulldown', 'Tirage vertical prise serrée', 'close grip lat pulldown, v bar pulldown', 'dorsaux', 'biceps', 'poulie', 'kg', 'Poignée triangle, buste légèrement en arrière. Tire vers le haut du ventre en abaissant les épaules.'],

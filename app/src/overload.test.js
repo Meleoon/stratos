@@ -68,6 +68,13 @@ test('nouveau format de reps : charge recalculée depuis le max estimé', () => 
   assert.equal(r.kg, 87.5); assert.match(r.why, /Nouveau format/); // 116,7 / (1 + 10,5/30)
 });
 
+test('charge prévue après un autre format : le RPE de la dernière séance ne compte pas', () => {
+  assert.equal(suggest({ kg: 80, reps: 1, rpe: 7 }, [h(3, [70, 5, 8])], o).kg, 80);
+  assert.equal(suggest({ kg: 70, reps: 5, rpe: 8 }, [h(1, [75, 3, 7])], o).kg, 70);
+  assert.equal(suggest({ kg: 100, reps: 5, rpe: 8 }, [h(3, [100, 4, 9])], o).kg, 100); // même format raté : toujours comparé
+  assert.match(suggest({ kg: 100, reps: 5, rpe: 8 }, [h(3, [100, 4, 9])], o).why, /manquées/);
+});
+
 test('max saisi : base des %, monte tout seul après une meilleure séance', async () => {
   const { maxOf, raiseMaxes } = await import('./overload.js');
   const r = suggest({ pct: 75, reps: 6 }, [], { ...o, max: 40 }); // lesté +40 kg

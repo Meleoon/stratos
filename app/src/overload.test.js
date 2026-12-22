@@ -75,6 +75,12 @@ test('charge prévue après un autre format : le RPE de la dernière séance ne 
   assert.match(suggest({ kg: 100, reps: 5, rpe: 8 }, [h(3, [100, 4, 9])], o).why, /manquées/);
 });
 
+test('poids du corps prévu (kg 0) : jamais de lest ajouté ni de décharge en %', () => {
+  const r = suggest({ kg: 0, reps: 6 }, [h(2, [0, 3], [0, 5]), h(4, [0, 2]), h(6, [0, 4])], { ...o, bw: true });
+  assert.deepEqual([r.kg, r.reps], [0, 6]); assert.doesNotMatch(r.why, /%/);
+  assert.equal(suggest({ kg: 0, reps: 6 }, [h(2, [7.5, 3, 8])], { ...o, bw: true }).kg, 0); // après des tractions lourdes
+});
+
 test('max saisi : base des %, monte tout seul après une meilleure séance', async () => {
   const { maxOf, raiseMaxes } = await import('./overload.js');
   const r = suggest({ pct: 75, reps: 6 }, [], { ...o, max: 40 }); // lesté +40 kg

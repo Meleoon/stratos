@@ -84,8 +84,9 @@ export function suggest(set, hist, { step = 2.5, rules = DEFAULT_RULES, now = Da
   // Charge prévue dans un autre format (reps toutes hors plage et charge éloignée) : le RPE de la dernière fois ne se compare pas.
   if (anchor && lo != null && lk > 0 && last.sets.every(s => s.reps < lo || s.reps > hi) && Math.abs(lk - anchor.kg) > anchor.kg * 0.05)
     return out(anchor.kg, anchor.why);
-  if (past.length >= 3 && past.slice(0, 3).every(missed)) return down(10, '3 séances difficiles de suite : décharge conseillée (−10 %)');
-  if (past.length >= 2 && missed(past[0]) && missed(past[1])) return down(5, 'Répétitions manquées deux séances de suite : −5 %');
+  // Sans lest, rien à alléger : la dernière séance suffit pour fixer les reps.
+  if (lk && past.length >= 3 && past.slice(0, 3).every(missed)) return down(10, '3 séances difficiles de suite : décharge conseillée (−10 %)');
+  if (lk && past.length >= 2 && missed(past[0]) && missed(past[1])) return down(5, 'Répétitions manquées deux séances de suite : −5 %');
   if (missed(last)) return hold(`Répétitions manquées la dernière fois (${minReps} < ${lo}) : même charge`);
   if (last.sets.some(s => s.rpe >= 10)) return hold('RPE 10 la dernière fois : même charge');
   if (la != null && la > tgt + 0.5) return hold(`RPE ${fmt(la)} au-dessus de la cible ${fmt(tgt)} : même charge`);

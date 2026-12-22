@@ -39,7 +39,8 @@ export function newExercise(exId, ws, settings, rx, fromProgram, ctx) {
   const sets = Array.from({ length: n }, (_, i) => ({ key: uid(), type: (tg[i] || prev[i])?.type || 'n', done: false, t: fromProgram ? { ...target(tg[i] || prev[i]), rpe: tg[i]?.rpe } : target(prev[i] || tg[i]) }));
   let why = null, sug = null;
   const def = ctx?.exs?.find(e => e.id === exId);
-  if (ctx && def && !['duree', 'cardio'].includes(def.type)) {
+  // assist : plus de kg = plus facile, le moteur irait à l’envers.
+  if (ctx && def && !['duree', 'cardio', 'assist'].includes(def.type)) {
     const hist = ws.filter(w => w.exercises.some(e => e.exId === exId)).slice(0, 5).map(w => ({ at: w.start, sets: w.exercises.filter(e => e.exId === exId).flatMap(e => e.sets) }));
     const step = ctx.rules.steps[def.equipment] || settings.kgStep, bias = learnedBias(ctx.bias[exId]), whys = [];
     sets.forEach((s, i) => {
